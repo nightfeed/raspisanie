@@ -1,0 +1,169 @@
+--- a/bot/worker.js
++++ b/bot/worker.js
+@@ -46,4 +46,26 @@
+   if (!d) return "";
+-  if (isAdminDev(env, d)) return "admin";
+-  return d.mod && d.status === "approved" ? "mod" : "";
++  if (isAdminDev(env, d)) return "owner";
++  if (d.status !== "approved") return "";
++  return d.adm ? "admin" : d.mod ? "mod" : "";
++}
++// владелец (ADMIN_ID) > админ (выдаёт владелец) > модер (выдают владелец и админы)
++const RANK = { owner: 3, admin: 2, mod: 1 };
++const rankOf = (r) => RANK[r] || 0;
++async function setAdm(env, hwid, on) {
++  const d = await getDev(env, hwid);
++  if (!d) return null;
++  const was = !!d.adm;
++  memberCache.at = 0;
++  if (on) { d.adm = true; delete d.mod; } else delete d.adm;
++  await putDev(env, hwid, d);
++  if (on) { const mp = await modsMap(env); if (mp[hwid]) { delete mp[hwid]; await env.DB.put("cfg:mods", JSON.stringify(mp)); } }
++  if (was !== !!on && d.tgUser && d.tgUser.id) {
++    await tg(env, "sendMessage", {
++      chat_id: d.tgUser.id,
++      text: on
++        ? "⭐ Тебя сделали админом в «Расписании уроков» (8 «Д»).\n\nТеперь у тебя есть админ-панель: люди, мут, бан, контент, модеры.\nОткрой «Класс» → ⭐ Админ-панель."
++        : "⭐ Админку в «Расписании уроков» сняли.",
++    });
++  }
++  return d;
+ }
+@@ -498,3 +520,3 @@
+ // ---- админ-панель (только для ADMIN_ID) ----
+-async function clubAdmin(env, req, url, path, b, me, asMod) {
++async function clubAdmin(env, req, url, path, b, me, asMod, myRank = 3) {
+   const db = env.CLUB, now = Date.now();
+@@ -516,3 +538,3 @@
+       const r = await roleC(p.hwid);
+-      users.push({ hwid: p.pid, nick: d.nick, status: d.status, seen: p.seen || 0, mute: mu[p.hwid] || 0, msgs: msgs[p.hwid] || 0, polls: polls[p.hwid] || 0, admin: r === "admin", mod: r === "mod", me: p.hwid === me, lim: true });
++      users.push({ hwid: p.pid, nick: d.nick, status: d.status, seen: p.seen || 0, mute: mu[p.hwid] || 0, msgs: msgs[p.hwid] || 0, polls: polls[p.hwid] || 0, role: r, owner: r === "owner", admin: r === "admin", mod: r === "mod", me: p.hwid === me, lim: true });
+     }
+@@ -537,3 +559,4 @@
+         tg: d.tgUser ? { id: d.tgUser.id, user: d.tgUser.username || "", name: d.tgUser.name || "" } : null,
+-        admin: isAdminDev(env, d), mod: !!d.mod, me: h === me,
++        role: isAdminDev(env, d) ? "owner" : d.status === "approved" && d.adm ? "admin" : d.status === "approved" && d.mod ? "mod" : "",
++        owner: isAdminDev(env, d), admin: !isAdminDev(env, d) && !!d.adm, mod: !isAdminDev(env, d) && !d.adm && !!d.mod, me: h === me,
+         seen: seen[h] || 0, mute: mu[h] ? mu[h].until : 0, msgs: msgs[h] || 0, polls: polls[h] || 0,
+@@ -546,5 +569,19 @@
+ 
++  // по сообщению или pid: кто это, в муте ли, можно ли его трогать (для кнопок «Замутить / Размутить»)
++  const resolve = async () => {
++    if (b.msg && !b.hwid) return ((await db.prepare("SELECT hwid FROM msgs WHERE id=?").bind(+b.msg || 0).first()) || {}).hwid || "";
++    const x = String(b.hwid || "");
++    if (asMod || /^[0-9a-f]{12}$/.test(x)) return ((await db.prepare("SELECT hwid FROM people WHERE pid=?").bind(x.toLowerCase()).first()) || {}).hwid || "";
++    return x;
++  };
++  if (path === "admin/who") {
++    b.msg = url.searchParams.get("msg"); b.hwid = url.searchParams.get("pid") || "";
++    const h = await resolve();
++    if (!h) return json({ ok: false, error: "Не найдено" });
++    const [mu, pe] = await Promise.all([db.prepare("SELECT until FROM mutes WHERE hwid=? AND until>?").bind(h, now).first(), db.prepare("SELECT pid,nick FROM people WHERE hwid=?").bind(h).first()]);
++    const r = await roleC(h);
++    return json({ ok: true, pid: pe ? pe.pid : "", nick: pe ? pe.nick : "", role: r, me: h === me, mute: mu ? mu.until : 0, can: h !== me && rankOf(r) < myRank });
++  }
+   if (path === "admin/user" && req.method === "POST") {
+-    if (b.msg && !b.hwid) b.hwid = ((await db.prepare("SELECT hwid FROM msgs WHERE id=?").bind(+b.msg || 0).first()) || {}).hwid || "";
+-    else if (asMod) b.hwid = ((await db.prepare("SELECT hwid FROM people WHERE pid=?").bind(String(b.hwid || "").toLowerCase()).first()) || {}).hwid || "";
++    b.hwid = await resolve();
+     if (asMod) {
+@@ -552,4 +589,7 @@
+       if (b.hwid === me) return json({ ok: false, error: "Себя замутить нельзя" });
+-      if (b.hwid && (await roleC(b.hwid))) return json({ ok: false, error: "Админа и модеров мутить нельзя" });
++      if (b.hwid && (await roleC(b.hwid))) return json({ ok: false, error: "Владельца, админов и модеров мутить нельзя" });
++    } else if (b.hwid && String(b.hwid).toUpperCase() !== me && rankOf(await roleC(String(b.hwid).toUpperCase())) >= myRank) {
++      return json({ ok: false, error: "Это " + ({ owner: "владелец 👑", admin: "тоже админ ⭐" }[await roleC(String(b.hwid).toUpperCase())] || "старший") + " — его трогать нельзя" });
+     }
++    if ((b.act === "adm" || b.act === "unadm") && myRank < 3) return json({ ok: false, error: "Админов назначает только владелец 👑" });
+     const h = String(b.hwid || "").toUpperCase();
+@@ -573,2 +613,9 @@
+       case "unmute": await db.prepare("DELETE FROM mutes WHERE hwid=?").bind(h).run(); break;
++      case "adm": case "unadm": {
++        const on = b.act === "adm";
++        if (on && d.status !== "approved") return json({ ok: false, error: "Сначала одобри этот телефон" });
++        if (isAdminDev(env, d)) return json({ ok: false, error: "Это владелец — у него и так всё есть 👑" });
++        await setAdm(env, h, on);
++        return json({ ok: true, info: on ? `⭐ ${d.nick} теперь админ` : `Админка у ${d.nick} снята` });
++      }
+       case "mod": case "unmod": {
+@@ -576,3 +623,3 @@
+         if (on && d.status !== "approved") return json({ ok: false, error: "Сначала одобри этот телефон" });
+-        if (on && isAdminDev(env, d)) return json({ ok: false, error: "Это админ — у него и так всё есть 👑" });
++        if (on && (isAdminDev(env, d) || d.adm)) return json({ ok: false, error: "У него звание выше модера" });
+         await setMod(env, h, on);
+@@ -611,4 +658,4 @@
+     const lk = {};
+-    if (asMod) for (const h of new Set([...polls.map((p) => p.author), ...events.map((e) => e.author), ...msgs.map((m) => m.hwid), ...hwRows.map((x) => x.hwid)])) lk[h] = h !== me && !!(await roleC(h));
+-    const H = (h) => (asMod ? { lock: !!lk[h] } : { hwid: h });
++    if (myRank < 3) for (const h of new Set([...polls.map((p) => p.author), ...events.map((e) => e.author), ...msgs.map((m) => m.hwid), ...hwRows.map((x) => x.hwid)])) lk[h] = h !== me && rankOf(await roleC(h)) >= myRank;
++    const H = (h) => (asMod ? { lock: !!lk[h] } : { hwid: h, lock: !!lk[h] });
+     return json({
+@@ -625,6 +672,6 @@
+     if (!t) return json({ ok: false, error: "bad kind" });
+-    if (asMod) {
++    if (myRank < 3) {
+       const col = t === "polls" || t === "events" ? "author" : "hwid";
+       const au = ((await db.prepare(`SELECT ${col} a FROM ${t} WHERE id=?`).bind(+b.id || 0).first()) || {}).a;
+-      if (au && au !== me && (await roleC(au))) return json({ ok: false, error: "Созданное админом или модером удалять нельзя" });
++      if (au && au !== me && rankOf(await roleC(au)) >= myRank) return json({ ok: false, error: asMod ? "Созданное админом или модером удалять нельзя" : "Созданное владельцем или админом удалять нельзя" });
+     }
+@@ -871,3 +918,3 @@
+       const d = await getDev(env, h);
+-      R[h] = !d || d.status !== "approved" ? "x" : isAdminDev(env, d) ? "admin" : d.mod ? "mod" : "";
++      R[h] = !d || d.status !== "approved" ? "x" : isAdminDev(env, d) ? "owner" : d.adm ? "admin" : d.mod ? "mod" : "";
+     }));
+@@ -988,6 +1035,9 @@
+   const path = url.pathname.slice(6);
+-  const isAdmin = isAdminDev(env, dev);
++  const isOwner = isAdminDev(env, dev);
++  const isAdmin = isOwner || (!!dev.adm && dev.status === "approved");
+   const isMod = !isAdmin && !!dev.mod;
+-  // можно ли мне удалить/замутить чужое: админ — всё; модер — кроме админов и других модеров
+-  const canTouch = async (author) => isAdmin || (isMod && !!author && author !== hwid && !(await roleOf(env, author)));
++  const myRole = isOwner ? "owner" : isAdmin ? "admin" : isMod ? "mod" : "";
++  const myRank = rankOf(myRole);
++  // можно ли мне удалить/замутить чужое: владелец — всё; админ — кроме владельца и админов; модер — кроме всех со званием
++  const canTouch = async (author) => isOwner || (myRank > 0 && !!author && author !== hwid && rankOf(await roleOf(env, author)) < myRank);
+ 
+@@ -1002,5 +1052,6 @@
+   if (path.startsWith("admin/")) {
+-    if (isMod && ["admin/users", "admin/user", "admin/content", "admin/del"].includes(path)) return clubAdmin(env, req, url, path, b, hwid, true);
++    if (isMod && ["admin/users", "admin/user", "admin/content", "admin/del", "admin/who"].includes(path)) return clubAdmin(env, req, url, path, b, hwid, true, myRank);
+     if (!isAdmin) return json({ ok: false, error: "Только для админа" }, 403);
+-    return clubAdmin(env, req, url, path, b, hwid, false);
++    if (!isOwner && ["admin/maint"].includes(path)) return json({ ok: false, error: "Это может только владелец 👑" }, 403);
++    return clubAdmin(env, req, url, path, b, hwid, false, myRank);
+   }
+@@ -1032,2 +1083,4 @@
+       admin: isAdmin,
++      owner: isOwner,
++      role: myRole,
+       mod: isMod,
+@@ -1116,2 +1169,4 @@
+       admin: isAdmin,
++      owner: isOwner,
++      role: myRole,
+       mod: isMod,
+@@ -1139,2 +1194,9 @@
+ 
++  // кто поставил реакции
++  if (path === "chat/reacts") {
++    const id = +url.searchParams.get("id") || 0;
++    const rows = (await db.prepare("SELECT p.nick, x.emo, x.at FROM reacts x JOIN people p ON p.hwid=x.hwid WHERE x.msg=? ORDER BY x.at DESC LIMIT 300").bind(id).all()).results || [];
++    return json({ ok: true, list: rows.map((r) => ({ nick: r.nick, emo: r.emo, at: r.at || 0 })) });
++  }
++
+   // участники беседы: все, кто заходил во вкладку «Класс»
+@@ -1143,2 +1205,3 @@
+     const roles = await memberRoles(env, rows.map((r) => r.hwid));
++    const mu = myRank ? Object.fromEntries((((await db.prepare("SELECT hwid,until FROM mutes WHERE until>?").bind(now).all()).results) || []).map((x) => [x.hwid, x.until])) : {};
+     const list = [];
+@@ -1148,6 +1211,6 @@
+       const inChat = Math.max(r.rat || 0, r.chat_at || 0);
+-      list.push({ pid: r.pid, nick: r.nick, role, me: r.hwid === hwid, on: now - inChat < 30e3, last: Math.max(r.seen || 0, inChat) });
++      list.push({ pid: r.pid, nick: r.nick, role, me: r.hwid === hwid, on: now - inChat < 30e3, last: Math.max(r.seen || 0, inChat), mute: myRank ? mu[r.hwid] || 0 : undefined, can: myRank ? r.hwid !== hwid && rankOf(role) < myRank : undefined });
+     }
+     list.sort((a, b) => (b.me - a.me) || (b.on - a.on) || (b.last - a.last));
+-    return json({ ok: true, list });
++    return json({ ok: true, list, role: myRole });
+   }
