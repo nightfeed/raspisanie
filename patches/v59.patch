@@ -1,0 +1,256 @@
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -12,4 +12,4 @@
+         targetSdk = 35
+-        versionCode = 50
+-        versionName = "5.8"
++        versionCode = 51
++        versionName = "5.9"
+     }
+--- a/whatsnew.txt
++++ b/whatsnew.txt
+@@ -1,2 +1,6 @@
+-• 🎨 Обои в беседе класса: нажми 🎨 в шапке беседы и выбери эффект — дождь, снег, созвездие, сияние и другие
+-• Обои видишь только ты, цвет берётся из темы приложения
++• ✨ Новый дизайн беседы: аватарки, аккуратные пузыри, поле ввода «пилюлей»
++• 😍 Кто поставил реакции: зажми реакцию или нажми на сообщение → «Реакции»
++• 🔊 Кнопка «Размутить» — в меню сообщения и в списке участников
++• 👑 Роли: владелец, админы (назначает владелец) и модеры (назначают владелец и админы)
++• 📱 Material 3: новая компактная нижняя панель
++• ⚡ Фон «Сияние» и «Лава» рисуется в разы легче — меньше греется и садится батарея
+--- a/app/src/main/assets/index.html
++++ b/app/src/main/assets/index.html
+@@ -228,10 +228,13 @@
+ .tab .ic{transition:transform .2s,background .2s}
+-html[data-st=material] .tabs{padding:0;background:var(--card2)}
+-html[data-st=material] .tabs .in{background:none;border:0;border-radius:0;box-shadow:none;padding:10px 8px 14px;gap:0}
+-html[data-st=material] .tab{height:64px;border-radius:0;background:none;box-shadow:none;color:var(--mut)}
+-html[data-st=material] .tab .ic{width:56px;height:32px;border-radius:16px;transition:background .2s}
+-html[data-st=material] .tab.on{color:var(--ink);font-weight:700}
+-html[data-st=material] .tabs .in.lift .tab.hov{color:var(--ink)}
++/* Material 3: компактная плавающая панель — только иконки, у активной вкладки появляется подпись в «пилюле» */
++html[data-st=material] .tabs{padding:0 14px 12px;background:none}
++html[data-st=material] .tabs .in{max-width:440px;background:color-mix(in srgb,var(--card2) 92%,var(--pink) 8%);border:1px solid var(--line);border-radius:30px;box-shadow:0 10px 28px -10px #000d,0 2px 6px -2px #0006;padding:6px;gap:2px}
++html[data-st=material] .tab{height:48px;flex:1 1 0;flex-direction:row;gap:0;border-radius:24px;color:var(--mut);font:700 13.5px/1 Manrope,sans-serif;padding:0 4px}
++html[data-st=material] .tab.on{flex:2.6 1 0;color:var(--ink)}
++html[data-st=material] .tab .ic{width:28px;height:28px;border-radius:0;flex:none}
++html[data-st=material] .tab .tl{max-width:0;opacity:0;overflow:hidden;transition:opacity .25s .05s;text-overflow:clip}
++html[data-st=material] .tab.on .tl{max-width:96px;opacity:1;margin-left:6px}
+ html[data-st=material] .tab.on .ic{color:var(--pink)}
+-html[data-st=material] .ind{border-radius:16px;background:var(--tonal);box-shadow:none}
++html[data-st=material] .tabs .in.lift .tab.hov{color:var(--ink)}
++html[data-st=material] .ind{border-radius:24px;background:var(--tonal);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pink) 25%,transparent)}
+ html[data-st=glass] .tabs{padding:8px 18px 14px}
+@@ -445,2 +448,43 @@
+ .chc .bd{background:#ff3b30;color:#fff;border-radius:10px;padding:3px 8px;font:800 11px Manrope,sans-serif}
++/* ===== беседа: новый дизайн (v5.9) ===== */
++.chh{gap:4px;padding:8px 8px 8px 4px;border-bottom:0;background:color-mix(in srgb,var(--bg2) 94%,transparent);box-shadow:0 1px 0 var(--line),0 6px 18px -12px #000a;position:relative;z-index:3}
++.chav{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;font:800 14px Unbounded,Manrope,sans-serif;color:#fff;background:linear-gradient(135deg,var(--pink),var(--pink2));box-shadow:0 4px 12px -4px var(--glow,#0008)}
++.chti b{font-size:16.5px}.chti small{font-size:12.5px}
++.chl{padding:8px 10px 12px}
++.chday{margin:14px 0 8px;position:sticky;top:6px;z-index:1}
++.chday span{background:color-mix(in srgb,var(--bg2) 82%,transparent);border:0;border-radius:12px;padding:4px 11px;font-size:12px;box-shadow:0 2px 8px -4px #0008}
++.cb{border:0;background:var(--card);border-radius:20px 20px 20px 7px;padding:7px 12px 6px;box-shadow:0 1px 2px rgba(0,0,0,.22);margin-top:6px}
++.cb:not(.mine){margin-left:38px}
++.cb.grp{margin-top:2px;border-top-left-radius:7px}
++.cb.mine{border-radius:20px 20px 7px 20px;box-shadow:0 2px 8px -3px color-mix(in srgb,var(--pink) 60%,transparent)}
++.cb.mine.grp{border-top-right-radius:7px;border-top-left-radius:20px}
++.cb.emo{box-shadow:none}
++.cav{position:absolute;left:-38px;top:0;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 13px Manrope,sans-serif;color:#1a1020;box-shadow:0 2px 6px -2px #0008}
++.cb.emo .cav,.cb.media .cav{top:0}
++.cn{font-size:13px;margin-bottom:1px}
++.ct{font-size:15.5px;line-height:1.38}
++.ctm{opacity:.65}
++.crx button{height:28px;border-radius:14px;border:0;background:color-mix(in srgb,var(--pink) 14%,var(--card2));padding:0 9px}
++.crx button.me{background:color-mix(in srgb,var(--pink) 40%,var(--card2));box-shadow:inset 0 0 0 1.5px var(--pink)}
++.chi{margin:4px 8px 10px;padding:4px;border:1px solid var(--line);border-radius:28px;background:var(--card);box-shadow:0 8px 24px -12px #000c;align-items:flex-end}
++.chi textarea{border:0;background:transparent;padding:11px 6px;min-height:44px}
++.chi .chb{width:42px}
++.chsendb{width:44px;height:44px}
++.chr{margin:0 8px;border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;background:var(--card)}
++.chr:not([hidden])+.chmute+.chi,.chr:not([hidden])~.chi{margin-top:0;border-top-left-radius:0;border-top-right-radius:0;border-top:0}
++.chmute{margin:4px 8px 10px;border:1px solid color-mix(in srgb,#ff6b6b 40%,var(--line));border-radius:24px}
++.chpin{margin:6px 8px 0;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--pink) 12%,var(--bg2))}
++.chm{border-radius:22px;padding:6px;background:var(--card2);box-shadow:0 18px 40px -10px rgba(0,0,0,.6)}
++.chm button{border-radius:14px}
++.chnew{width:46px;height:46px;padding:0;border-radius:50%;font-size:0;bottom:84px;background:var(--card2);color:var(--ink);border:1px solid var(--line)}
++.chnew::before{content:"↓";font:800 20px Manrope,sans-serif}
++.chnew::after{content:"";position:absolute;right:2px;top:2px;width:11px;height:11px;border-radius:50%;background:var(--pink)}
++.chpanel{margin:0 8px 8px;border:1px solid var(--line);border-radius:22px;overflow:hidden}
++.rxtabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 8px;padding-bottom:2px}
++.rxtabs button{flex:none;height:34px;padding:0 12px;border-radius:17px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 14px Manrope,sans-serif}
++.rxtabs button.on{background:var(--pink);border-color:transparent;color:#fff}
++.mrow.tap{cursor:pointer;border-radius:12px}.mrow.tap:active{background:var(--card)}
++.mgo{color:var(--mut);font-size:22px}
++.mtag.r-owner{background:color-mix(in srgb,#ffc94d 35%,transparent)}.mtag.r-admin{background:color-mix(in srgb,#6ea8ff 32%,transparent)}.mtag.r-mod{background:color-mix(in srgb,#3ddc84 28%,transparent)}.mtag.mu{background:color-mix(in srgb,#ff6b6b 30%,transparent)}
++body.chwall .chl .cb:not(.mine):not(.emo){background:color-mix(in srgb,var(--card) 88%,transparent)}
+ /* ---------- Домашка класса ---------- */
+@@ -575,8 +619,8 @@
+ <nav class="tabs" aria-label="Разделы"><div class="in" id="tabs"><i class="ind" id="ind"></i>
+-  <button class="tab on" data-t="0" aria-current="page"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3M7.5 17.5h6"/></svg></span>Уроки</button>
+-  <button class="tab" data-t="1"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.4l-5.3 2.9 1.1-5.9L3.4 9.3l6-.8z"/></svg></span>Оценки</button>
+-  <button class="tab" data-t="2"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>Четверть</button>
+-  <button class="tab" data-t="3"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h1.5M12 12h1.5M8 16.5h1.5M12 16.5h1.5M16 12v4.5"/></svg></span>Решатель</button>
+-  <button class="tab" data-t="4"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.2c.5-.1 1-.2 1.5-.2 2.8 0 5 2.2 5 5"/></svg></span>Класс</button>
+-  <button class="tab" data-t="5"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.8 5.8 3.8 9s-1.2 6.2-3.8 9c-2.6-2.8-3.8-5.8-3.8-9S9.4 5.8 12 3z"/></svg></span>Браузер</button>
++  <button class="tab on" data-t="0" aria-current="page"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h3M7.5 17.5h6"/></svg></span><span class="tl">Уроки</span></button>
++  <button class="tab" data-t="1"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.4l-5.3 2.9 1.1-5.9L3.4 9.3l6-.8z"/></svg></span><span class="tl">Оценки</span></button>
++  <button class="tab" data-t="2"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="tl">Четверть</span></button>
++  <button class="tab" data-t="3"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h1.5M12 12h1.5M8 16.5h1.5M12 16.5h1.5M16 12v4.5"/></svg></span><span class="tl">Решатель</span></button>
++  <button class="tab" data-t="4"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.2c.5-.1 1-.2 1.5-.2 2.8 0 5 2.2 5 5"/></svg></span><span class="tl">Класс</span></button>
++  <button class="tab" data-t="5"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.8 5.8 3.8 9s-1.2 6.2-3.8 9c-2.6-2.8-3.8-5.8-3.8-9S9.4 5.8 12 3z"/></svg></span><span class="tl">Браузер</span></button>
+ </div></nav>
+@@ -594,3 +638,3 @@
+ <div class="chat" id="chat" role="dialog" aria-label="Беседа класса">
+-  <div class="chh"><button class="chback" id="chx" aria-label="Назад">‹</button><button class="chti chtib" id="chti" aria-label="Участники беседы"><b>Беседа 8 «Д»</b><small id="chs">подключаюсь…</small></button><button class="chwb" id="chwall" aria-label="Обои беседы">🎨</button></div>
++  <div class="chh"><button class="chback" id="chx" aria-label="Назад">‹</button><span class="chav" aria-hidden="true">8Д</span><button class="chti chtib" id="chti" aria-label="Участники беседы"><b>Беседа 8 «Д»</b><small id="chs">подключаюсь…</small></button><button class="chwb" id="chwall" aria-label="Обои беседы">🎨</button></div>
+   <div class="chpin" id="chpin" hidden></div>
+@@ -745,3 +789,3 @@
+ const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+-function size(){dpr=Math.min(devicePixelRatio||1,1.25);W=innerWidth;Hh=innerHeight;cv.width=W*dpr;cv.height=Hh*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
++function size(){const k=fxk();dpr=k==="aurora"||k==="lava"?.4:Math.min(devicePixelRatio||1,1.25); /* размытые пятна в низком разрешении выглядят так же, а рисуются в ~10 раз легче */W=innerWidth;Hh=innerHeight;cv.width=W*dpr;cv.height=Hh*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
+ const R=(a,b)=>a+Math.random()*(b-a);
+@@ -771,3 +815,3 @@
+   // пока листаешь — фон замирает, вся мощность телефона уходит на прокрутку
+-  if(scrolling||now<fxHoldT||spRaf||document.body.classList.contains("open")||now-lastF<40){raf=requestAnimationFrame(frame);return}
++  if(scrolling||now<fxHoldT||spRaf||document.body.classList.contains("open")||now-lastF<40||(chatIsOpen&&!chatWallOn())){raf=requestAnimationFrame(frame);return} /* беседа без обоев закрывает фон — не рисуем зря */
+   lastF=now;
+@@ -1204,4 +1248,4 @@
+   if(n===tab)return;const prev=tab;tab=n;fxHold(700);
+-  placeInd(n); /* сначала капсула поехала… */
+   for(const b of tabBtns()){const on=+b.dataset.t===n;b.classList.toggle("on",on);on?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current")}
++  placeInd(n); /* сначала капсула поехала (меряем уже после смены вкладки — в Material 3 активная шире) */
+   requestAnimationFrame(()=>setTimeout(()=>{if(tab===n)showTab(n,prev)},0)); /* …а страница строится уже следующим кадром */
+@@ -1334,3 +1378,3 @@
+   if(F.mod&&!F.admin)h+=`<button class="chc" data-a="adm"><span class="e">🛡</span><span class="tx"><b>Модерка</b><span>Мут в беседе, удаление чужих сообщений, опросов, ДЗ</span></span><span style='color:var(--mut);font-size:22px'>›</span></button>`;
+-  if(F.admin)h+=`<button class="chc" data-a="adm"><span class="e">🛡</span><span class="tx"><b>Админ-панель</b><span>${F.maint&&F.maint.on?"🛠 Сейчас техработы — приложение закрыто для всех":"Люди, мут, бан, контент, каникулы, техработы"}</span></span>${F.maint&&F.maint.on?`<span class="bd">🛠</span>`:"<span style='color:var(--mut);font-size:22px'>›</span>"}</button>`;
++  if(F.admin)h+=`<button class="chc" data-a="adm"><span class="e">${F.owner?"👑":"⭐"}</span><span class="tx"><b>${F.owner?"Панель владельца":"Админ-панель"}</b><span>${F.maint&&F.maint.on?"🛠 Сейчас техработы — приложение закрыто для всех":"Люди, мут, бан, контент, каникулы, техработы"}</span></span>${F.maint&&F.maint.on?`<span class="bd">🛠</span>`:"<span style='color:var(--mut);font-size:22px'>›</span>"}</button>`;
+   const lc=F.chat;h+=`<button class="chc" data-a="chat"><span class="e">💬</span><span class="tx"><b>Беседа класса</b><span>${lc?esc(lc.nick)+": "+esc(lc.text):"Напиши первым 👋"}</span></span>${chatUnread()?`<span class="bd">новое</span>`:"<span style='color:var(--mut);font-size:22px'>›</span>"}</button>`;
+@@ -1477,3 +1521,3 @@
+   h+=`<div class="cb${m.mine?" mine":""}${grp?" grp":""}${m.pend?" pend":""}${onlyMedia?" media":""}${emo?" emo":""}" data-id="${m.id}">`+
+-    (!m.mine&&!grp?`<div class="cn" style="color:${nickCol(m.nick)}">${esc(m.nick)}</div>`:"")+
++    (!m.mine&&!grp?`<span class="cav" style="background:${nickCol(m.nick)}">${esc([...(m.nick||"?")][0].toUpperCase())}</span><div class="cn" style="color:${nickCol(m.nick)}">${esc(m.nick)}</div>`:"")+
+     (m.reply?`<div class="crp" data-to="${m.reply.id}"><b>${esc(m.reply.nick)}</b>${esc(m.reply.text)}</div>`:"")+
+@@ -1595,2 +1639,26 @@
+ }
++/* кто поставил реакции: вкладки по смайликам */
++async function reactsShow(m,only){
++  infoModal(`<h2>Реакции</h2><div class="rxtabs" id="rxtabs"></div><div class="mlist" id="mlist"><div class="gmsg">Загружаю…</div></div>`);
++  const r=await api("chat/reacts?id="+m.id);const L=$("mlist");if(!L)return;
++  if(!r.ok){L.innerHTML=`<div class="gmsg">😕 ${esc(r.error||"Не загрузилось")}</div>`;return}
++  const cnt={};r.list.forEach(x=>cnt[x.emo]=(cnt[x.emo]||0)+1);
++  let cur=only&&cnt[only]?only:"";
++  const draw=()=>{
++    $("rxtabs").innerHTML=`<button data-e="" class="${cur?"":"on"}">Все ${r.list.length}</button>`+Object.keys(cnt).map(e=>`<button data-e="${e}" class="${cur===e?"on":""}">${e} ${cnt[e]}</button>`).join("");
++    const ls=r.list.filter(x=>!cur||x.emo===cur);
++    L.innerHTML=ls.length?ls.map(x=>`<div class="mrow">${avatar(x.nick)}<div class="tx"><b>${esc(x.nick)}</b><small>${x.at?(daysTo(new Date(x.at))===0?"сегодня в "+hm(x.at):lastSeen(x.at).replace("был(а) ","")):""}</small></div><span class="emo">${x.emo}</span></div>`).join(""):`<div class="gmsg">Реакций пока нет</div>`;
++  };
++  draw();$("rxtabs").onclick=e=>{const b=e.target.closest("[data-e]");if(!b)return;cur=b.dataset.e;draw()};
++}
++/* участник беседы: мут / размут / звания — для владельца, админов и модеров */
++function memberAct(x,myRole){
++  const mr=RK[myRole]||0,rk=RK[x.role]||0,muted=x.mute>Date.now();
++  const B=(a,t,c)=>`<button class="fxb${c?" "+c:""}" data-ua="${a}">${t}</button>`;
++  admModal(`<h2>${esc(x.nick)}${x.role?" <small style='font-size:14px;color:var(--mut)'>"+ROLE_RU[x.role]+"</small>":""}</h2>
++    <div class="hint2">${muted?`🔇 в муте до ${hm(x.mute)}${x.mute-Date.now()>86400e3?", "+new Date(x.mute).toLocaleDateString("ru"):""}<br>`:""}${x.on?"в беседе сейчас":lastSeen(x.last)}</div>
++    <div class="aact">${muted?B("unmute","🔊 Размутить"):B("mute","🔇 Замутить в беседе")}
++    ${mr===3?rk===2?B("unadm","⭐ Снять админку"):B("adm","⭐ Сделать админом"):""}
++    ${mr>=2&&rk<2?rk===1?B("unmod","🛡 Снять модерку"):B("mod","🛡 Дать модерку"):""}</div>`,{hwid:x.pid,nick:x.nick,after:()=>setTimeout(membersShow,250)});
++}
+ async function membersShow(){
+@@ -1601,4 +1669,6 @@
+   L.previousElementSibling.innerHTML=`👥 Участники · ${r.list.length}${on?` <small style="font:600 13px Manrope,sans-serif;color:#3ddc84">· ${on} в беседе</small>`:""}`;
+-  L.innerHTML=r.list.map(x=>`<div class="mrow">${avatar(x.nick,x.on)}<div class="tx"><b>${esc(x.nick)}${x.me?' <span class="mtag">ты</span>':""}${x.role==="admin"?' <span class="mtag">👑 админ</span>':x.role==="mod"?' <span class="mtag">🛡 модер</span>':""}</b><small class="${x.on?"on":""}">${x.on?"в беседе сейчас":lastSeen(x.last)}</small></div></div>`).join("")+
+-    `<div class="gmsg">Здесь все, кто заходил во вкладку «Класс» за последние 4 месяца.</div>`;
++  const staff=!!r.role;
++  L.innerHTML=r.list.map((x,i)=>`<div class="mrow${staff&&x.can?" tap":""}" ${staff&&x.can?`data-i="${i}"`:""}>${avatar(x.nick,x.on)}<div class="tx"><b>${esc(x.nick)}${x.me?' <span class="mtag">ты</span>':""}${x.role?` <span class="mtag r-${x.role}">${ROLE_RU[x.role]}</span>`:""}${x.mute>Date.now()?' <span class="mtag mu">🔇 мут</span>':""}</b><small class="${x.on?"on":""}">${x.on?"в беседе сейчас":lastSeen(x.last)}</small></div>${staff&&x.can?'<span class="mgo">›</span>':""}</div>`).join("")+
++    `<div class="gmsg">Здесь все, кто заходил во вкладку «Класс» за последние 4 месяца.${staff?"<br>Нажми на человека, чтобы замутить или размутить.":""}</div>`;
++  if(staff)L.onclick=e=>{const row=e.target.closest(".mrow[data-i]");if(row)memberAct(r.list[+row.dataset.i],r.role)};
+ }
+@@ -1609,6 +1679,9 @@
+   const myRx=((m.rx||[]).find(x=>x[2])||[])[0];
+-  mn.innerHTML=`<div class="rxs">${REACTS.map(e=>`<button data-r="${e}" class="${e===myRx?"me":""}">${e}</button>`).join("")}</div><button data-m="seen" class="seen" id="chmseen">👁 Кто прочитал…</button><button data-m="reply">↩ Ответить</button>`+(m.text?`<button data-m="copy">📋 Копировать</button>`:"")+
++  mn.innerHTML=`<div class="rxs">${REACTS.map(e=>`<button data-r="${e}" class="${e===myRx?"me":""}">${e}</button>`).join("")}</div><button data-m="seen" class="seen" id="chmseen">👁 Кто прочитал…</button>${m.rx&&m.rx.length?`<button data-m="rxw" class="seen">${m.rx.slice(0,3).map(x=>x[0]).join("")} Реакции: ${m.rx.reduce((a,x)=>a+x[1],0)} — кто поставил</button>`:""}<button data-m="reply">↩ Ответить</button>`+(m.text?`<button data-m="copy">📋 Копировать</button>`:"")+
+     (m.mine||CH.admin||CH.mod?`<button data-m="del" class="red">🗑 Удалить${!m.mine?CH.admin?" (админ)":" (модер)":""}</button>`:"")+(!m.mine?`<button data-m="rep" class="red">🚩 Пожаловаться</button>`:"")+
+-    ((CH.admin||CH.mod)&&!m.mine?`<button data-m="mute">🔇 Замутить ${esc(m.nick)}</button>`:"");
++    ((CH.admin||CH.mod)&&!m.mine?`<button data-m="mute" id="chmmute">🔇 Замутить ${esc(m.nick)}</button>`:"");
+   mn.hidden=false;
++  if((CH.admin||CH.mod)&&!m.mine)api("admin/who?msg="+m.id).then(r=>{const b=$("chmmute");if(!b||mn.hidden||!r.ok)return;
++    if(!r.can){b.remove();return}
++    if(r.mute>Date.now()){b.dataset.m="unmute";b.textContent="🔊 Размутить "+m.nick}});
+   seenFetch(m.id).then(r=>{const b=$("chmseen");if(!b||mn.hidden||!r.ok)return;b.textContent=r.list.length?`👁 Прочитали: ${r.list.length}${r.total?" из "+r.total:""}`:"👁 Пока никто не прочитал"});
+@@ -1621,2 +1694,4 @@
+     else if(a==="seen")seenShow(m);
++    else if(a==="rxw")reactsShow(m);
++    else if(a==="unmute"){const r=await api("admin/user",{msg:m.id,act:"unmute"});toast(r.ok?"🔊 "+m.nick+" размучен":r.error||"Не получилось")}
+     else if(a==="copy"){const t=document.createElement("textarea");t.value=m.text;document.body.appendChild(t);t.select();try{document.execCommand("copy");toast("Скопировано")}catch(x){}t.remove()}
+@@ -1773,3 +1848,8 @@
+ CHL.addEventListener("touchmove",chMenuOff,{passive:true});CHL.addEventListener("wheel",chMenuOff,{passive:true});
++let rxLp=0,rxLpDone=false;
++CHL.addEventListener("pointerdown",e=>{const rc=e.target.closest(".crx [data-rx]");if(!rc)return;rxLpDone=false;clearTimeout(rxLp);
++  rxLp=setTimeout(()=>{const el=rc.closest(".cb"),m=CH.msgs.find(x=>String(x.id)===el.dataset.id);if(m){rxLpDone=true;try{bridge.haptic()}catch(x){}reactsShow(m,rc.dataset.rx)}},450)});
++["pointerup","pointercancel","pointermove"].forEach(t=>CHL.addEventListener(t,e=>{if(t!=="pointermove"||Math.abs(e.movementY)>4)clearTimeout(rxLp)},{passive:true}));
+ CHL.addEventListener("click",e=>{
++  if(rxLpDone&&e.target.closest(".crx")){rxLpDone=false;return}
+   const rc=e.target.closest(".crx [data-rx]");if(rc){const el=rc.closest(".cb"),m=CH.msgs.find(x=>String(x.id)===el.dataset.id);if(m)rxToggle(m,rc.dataset.rx);return}
+@@ -1889,2 +1969,5 @@
+ const ago=t=>{if(!t)return"давно";const m=Math.round((Date.now()-t)/60000);return m<2?"сейчас":m<60?m+" мин назад":m<1440?Math.round(m/60)+" ч назад":Math.round(m/1440)+" дн назад"};
++const RK={owner:3,admin:2,mod:1},myRank=()=>RK[(CL.feed&&CL.feed.role)||(CL.feed&&CL.feed.admin?"admin":CL.feed&&CL.feed.mod?"mod":"")]||0;
++const roleB=u=>u.owner||u.role==="owner"?" 👑":u.admin||u.role==="admin"?" ⭐":u.mod||u.role==="mod"?" 🛡":"";
++const ROLE_RU={owner:"👑 владелец",admin:"⭐ админ",mod:"🛡 модер"};
+ const ST={approved:["✅","одобрен"],pending:["⏳","ждёт"],banned:["⛔","бан"],new:["🆕","не дошёл до бота"]};
+@@ -1894,3 +1977,3 @@
+   if(md&&(ADM.tab==="sum"||ADM.tab==="set"))ADM.tab="ppl";
+-  $("admti").textContent=md?"🛡 Модерка":"🛡 Админ-панель";$("admsub").textContent=md?"мут и удаление чужого":"видишь только ты";
++  $("admti").textContent=md?"🛡 Модерка":CL.feed&&CL.feed.owner?"👑 Панель владельца":"⭐ Админ-панель";$("admsub").textContent=md?"мут и удаление чужого":"видишь только ты";
+   $("admtabs").querySelectorAll("button").forEach(b=>b.hidden=md&&(b.dataset.t==="sum"||b.dataset.t==="set"));
+@@ -1926,3 +2009,3 @@
+     const list=us.filter(u=>(ADM.flt==="all"||(ADM.flt==="muted"?u.mute>Date.now():u.status===ADM.flt))&&(!q||(u.nick||"").toLowerCase().includes(q)||(u.model||"").toLowerCase().includes(q)));
+-    h+=list.length?list.map(u=>`<button class="aur" data-u="${u.hwid}"><span class="aav" style="background:${nickCol(u.nick)}">${esc((u.nick||"?").slice(0,1).toUpperCase())}</span><span class="tx"><b>${esc(u.nick||"—")}${u.admin?" 👑":u.mod?" 🛡":""}</b><span>${(ST[u.status]||["",u.status])[0]} ${(ST[u.status]||["",u.status])[1]}${u.mute>Date.now()?" · 🔇 мут":""} · ${u.seen?"был "+ago(u.seen):"не заходил в «Класс»"} · 💬${u.msgs}</span></span><span style="color:var(--mut);font-size:22px">›</span></button>`).join(""):`<div class="cmsg">Никого не нашлось</div>`;
++    h+=list.length?list.map(u=>`<button class="aur" data-u="${u.hwid}"><span class="aav" style="background:${nickCol(u.nick)}">${esc((u.nick||"?").slice(0,1).toUpperCase())}</span><span class="tx"><b>${esc(u.nick||"—")}${roleB(u)}</b><span>${(ST[u.status]||["",u.status])[0]} ${(ST[u.status]||["",u.status])[1]}${u.mute>Date.now()?" · 🔇 мут":""} · ${u.seen?"был "+ago(u.seen):"не заходил в «Класс»"} · 💬${u.msgs}</span></span><span style="color:var(--mut);font-size:22px">›</span></button>`).join(""):`<div class="cmsg">Никого не нашлось</div>`;
+   }
+@@ -1956,13 +2039,14 @@
+ function admUser(u){
+-  const muted=u.mute>Date.now(),self=u.me||u.admin&&CL.feed&&CL.feed.me&&u.nick===CL.feed.me.nick;
++  const muted=u.mute>Date.now(),self=!!u.me,rk=RK[u.role||(u.owner?"owner":u.admin?"admin":u.mod?"mod":"")]||0,mine=myRank();
+   const B=(a,txt,cls)=>`<button class="fxb${cls?" "+cls:""}" data-ua="${a}">${txt}</button>`;
+-  if(ADM.mod){const prot=u.admin||u.mod;
+-    admModal(`<h2>${esc(u.nick)}${u.admin?" 👑":u.mod?" 🛡":""}</h2>
++  if(ADM.mod){const prot=rk>0;
++    admModal(`<h2>${esc(u.nick)}${roleB(u)}</h2>
+     <div class="hint2">${muted?`🔇 мут до ${hm(u.mute)}${u.mute-Date.now()>86400e3?", "+new Date(u.mute).toLocaleDateString("ru"):""}<br>`:""}💬 ${u.msgs} сообщ. · 🗳 ${u.polls} опрос. · ${u.seen?"был "+ago(u.seen):"давно не заходил"}</div>
+-    <div class="aact">${self?`<div class="hint2">Это ты 🙂</div>`:prot?`<div class="hint2">${u.admin?"Это админ":"Это тоже модер"} — мутить нельзя</div>`:muted?B("unmute","🔊 Снять мут"):B("mute","🔇 Замутить в беседе")}</div>`,u);return}
+-  admModal(`<h2>${esc(u.nick)}${u.admin?" 👑":u.mod?" 🛡":""}</h2>
++    <div class="aact">${self?`<div class="hint2">Это ты 🙂</div>`:prot?`<div class="hint2">${rk===3?"Это владелец":rk===2?"Это админ":"Это тоже модер"} — мутить нельзя</div>`:muted?B("unmute","🔊 Снять мут"):B("mute","🔇 Замутить в беседе")}</div>`,u);return}
++  admModal(`<h2>${esc(u.nick)}${roleB(u)}</h2>
+     <div class="hint2">${(ST[u.status]||["",u.status]).join(" ")}${muted?` · 🔇 мут до ${hm(u.mute)}${u.mute-Date.now()>86400e3?", "+new Date(u.mute).toLocaleDateString("ru"):""}`:""}<br>📱 ${esc(u.model||"—")}${u.tg?`<br>✈️ ${u.tg.user?"@"+esc(u.tg.user):esc(u.tg.name||"")} (${u.tg.id})`:""}<br>💬 ${u.msgs} сообщ. · 🗳 ${u.polls} опрос. · ${u.seen?"был "+ago(u.seen):"не заходил в «Класс»"}<br><span style="font-size:11px">HWID: ${u.hwid}</span></div>
+-    <div class="aact">${u.status==="pending"||u.status==="new"?B("approve","✅ Одобрить"):""}
++    <div class="aact">${!self&&rk>=mine?`<div class="hint2">${rk===3?"Это владелец 👑 — им управлять нельзя":"Это тоже админ ⭐ — трогать его может только владелец"}</div></div>`:`${u.status==="pending"||u.status==="new"?B("approve","✅ Одобрить"):""}
+       ${B("nick","✏️ Поменять ник")}
+-      ${u.admin||u.status!=="approved"?"":u.mod?B("unmod","🛡 Снять модерку"):B("mod","🛡 Дать модерку (мут + удаление)")}
++      ${mine===3&&rk<3&&u.status==="approved"?rk===2?B("unadm","⭐ Снять админку"):B("adm","⭐ Сделать админом"):""}
++      ${rk>=2||u.status!=="approved"?"":u.mod?B("unmod","🛡 Снять модерку"):B("mod","🛡 Дать модерку (мут + удаление)")}
+       ${self?"":muted?B("unmute","🔊 Снять мут"):B("mute","🔇 Замутить в беседе")}
+@@ -1970,3 +2054,3 @@
+       ${B("wipe","🧹 Удалить всё, что он создал","red")}
+-      ${self?"":B("delete","🗑 Удалить телефон (снова экран входа)","red")}</div>`,u);
++      ${self?"":B("delete","🗑 Удалить телефон (снова экран входа)","red")}</div>`}`,u);
+ }
+@@ -1977,3 +2061,3 @@
+   m.onclick=async e=>{const b=e.target.closest("[data-ua],[data-mm]");if(!b||!u)return;
+-    if(b.dataset.mm){const r=await api("admin/user",{hwid:u.hwid,msg:u.msg,act:"mute",mins:+b.dataset.mm,reason:($("mreason")||{}).value||""});admDone(r,"🔇 Замучен",close);return}
++    if(b.dataset.mm){const r=await api("admin/user",{hwid:u.hwid,msg:u.msg,act:"mute",mins:+b.dataset.mm,reason:($("mreason")||{}).value||""});admDone(r,"🔇 Замучен",close,u);return}
+     const a=b.dataset.ua;
+@@ -1983,6 +2067,6 @@
+     if((a==="ban"||a==="wipe"||a==="delete")&&!b.dataset.sure){b.dataset.sure=1;b.textContent=a==="ban"?"Точно заблокировать? Нажми ещё раз":a==="delete"?"Удалить телефон? Ему придётся заново зарегистрироваться. Нажми ещё раз":"Удалить все его сообщения, опросы, события и файлы? Нажми ещё раз";return}
+-    const r=await api("admin/user",{hwid:u.hwid,act:a});admDone(r,r.info||{approve:"✅ Одобрен",ban:"⛔ Заблокирован",unban:"♻️ Разбанен",unmute:"🔊 Мут снят",mod:"🛡 Модерка выдана",unmod:"Модерка снята"}[a]||"Готово",close);
++    const r=await api("admin/user",{hwid:u.hwid,act:a});admDone(r,r.info||{approve:"✅ Одобрен",ban:"⛔ Заблокирован",unban:"♻️ Разбанен",unmute:"🔊 Мут снят",mod:"🛡 Модерка выдана",unmod:"Модерка снята",adm:"⭐ Теперь админ",unadm:"Админка снята"}[a]||"Готово",close,u);
+   };
+ }
+-function admDone(r,msg,close){if(!r.ok){$("cmerr").textContent=r.error||"Не получилось";return}toast(msg);close();ADM.users=null;ADM.content=null;ADM.stats=null;if(AV.classList.contains("on"))admTab(ADM.tab);if(CH.open){CH.busy=false;chatPoll()}}
++function admDone(r,msg,close,u){if(!r.ok){$("cmerr").textContent=r.error||"Не получилось";return}toast(msg);close();if(u&&u.after)u.after();ADM.users=null;ADM.content=null;ADM.stats=null;if(AV.classList.contains("on"))admTab(ADM.tab);if(CH.open){CH.busy=false;chatPoll()}}
+ function adminMuteByMsg(m){admUser({hwid:"",msg:m.id,nick:m.nick,status:"approved",mute:0,msgs:"?",polls:"?",seen:0,model:""});setTimeout(()=>{const b=$("cm").querySelector('[data-ua="mute"]');if(b)b.click()},30)}
+@@ -2047,3 +2131,2 @@
+   const st=document.documentElement.dataset.st,r0=TB.getBoundingClientRect(),ox=r0.left+TB.clientLeft,oy=r0.top+TB.clientTop;
+-  if(!lens&&st==="material"){const r=b.querySelector(".ic").getBoundingClientRect();return{x:r.left-ox,y:r.top-oy,w:r.width,h:r.height}}
+   const r=b.getBoundingClientRect();
