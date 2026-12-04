@@ -24,9 +24,14 @@ jobs:
       # Мелкие правки поверх zip (patches/*.patch). Если в zip они уже есть — патч просто пропускается.
       - name: Применить патчи
         run: |
+          # Пути в патче могут быть от корня репо (Raspisanie8D/...) или от папки проекта (app/...) — пробуем оба.
           for p in patches/*.patch; do
             [ -f "$p" ] || continue
-            if patch -p1 --forward --dry-run -s < "$p" >/dev/null 2>&1; then patch -p1 --forward < "$p"; echo "применён $p"; else echo "пропущен $p (уже в zip)"; fi
+            ok=0
+            for d in . Raspisanie8D; do
+              if patch -p1 -d "$d" --forward --dry-run -s < "$p" >/dev/null 2>&1; then patch -p1 -d "$d" --forward < "$p"; echo "применён $p ($d)"; ok=1; break; fi
+            done
+            [ $ok = 1 ] || echo "пропущен $p (уже в zip)"
           done
 
       # Адрес сервера регистрации и имя бота — из Settings → Secrets and variables → Actions → Variables.
@@ -61,4 +66,3 @@ jobs:
           body_path: notes.txt
           files: Raspisanie-${{ steps.ver.outputs.v }}.apk
           make_latest: true
-          
