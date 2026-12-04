@@ -1,0 +1,321 @@
+diff -rN -U1 a/Raspisanie8D/app/build.gradle.kts b/Raspisanie8D/app/build.gradle.kts
+--- a/Raspisanie8D/app/build.gradle.kts
++++ b/Raspisanie8D/app/build.gradle.kts
+@@ -12,4 +12,4 @@
+         targetSdk = 35
+-        versionCode = 51
+-        versionName = "5.9"
++        versionCode = 52
++        versionName = "6.0"
+     }
+diff -rN -U1 a/Raspisanie8D/app/src/main/assets/index.html b/Raspisanie8D/app/src/main/assets/index.html
+--- a/Raspisanie8D/app/src/main/assets/index.html
++++ b/Raspisanie8D/app/src/main/assets/index.html
+@@ -102,8 +102,7 @@
+ /* ===== плавные переходы ===== */
+-@keyframes pgIn{from{opacity:0;transform:translateX(var(--dx,0)) scale(.985)}to{opacity:1;transform:none}}
++@keyframes pgIn{from{opacity:0;transform:translate3d(var(--dx,0),0,0)}to{opacity:1;transform:none}}
+ @keyframes itIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+-section.pg-in{animation:pgIn .42s cubic-bezier(.2,.9,.25,1) both}
+-section.pg-in>*{animation:itIn .5s cubic-bezier(.2,.9,.25,1) both}
+-section.pg-in>*:nth-child(2){animation-delay:.04s}section.pg-in>*:nth-child(3){animation-delay:.08s}section.pg-in>*:nth-child(4){animation-delay:.12s}
+-section.pg-in>*:nth-child(5){animation-delay:.16s}section.pg-in>*:nth-child(n+6){animation:none}
++section.pg-in{animation:pgIn .22s cubic-bezier(.2,.8,.2,1) both}
++/* длинные списки: то, что ниже экрана, не рисуется, пока до него не долистал */
++.list>.les{content-visibility:auto;contain-intrinsic-size:auto 110px}
+ .les,.chip,.fxb,.done,.sgo,.keys button,.sex button,.gd .mk{transition:transform .25s cubic-bezier(.3,1.4,.5,1),background .2s,opacity .2s}
+@@ -111,3 +110,3 @@
+ .keys button:active{transform:scale(.92)}
+-.gd .mk i{display:inline-block;animation:itIn .6s cubic-bezier(.2,.9,.25,1) both}
++.gd .mk i{display:inline-block}
+ @media(prefers-reduced-motion:reduce){section.pg-in,section.pg-in>*,.gd .mk i{animation:none}}
+@@ -131,2 +130,5 @@
+ #gate p{color:var(--mut);font-size:15px;line-height:1.45;margin:0 0 18px}
++.grsn{margin:-4px 0 18px;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,#ff9f0a 14%,var(--card));border:1px solid color-mix(in srgb,#ff9f0a 40%,transparent);text-align:left}
++.grsn[hidden]{display:none}.grsn b{display:block;font:800 11px/1 Manrope,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ffb340;margin-bottom:6px}
++.grsn span{display:block;font:700 16px/1.35 Manrope,sans-serif;color:var(--ink);white-space:pre-wrap;word-break:break-word}
+ #gnick{width:100%;height:56px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 18px Manrope,sans-serif;padding:0 16px;text-align:center;margin-bottom:12px}
+@@ -229,12 +231,13 @@
+ /* Material 3: компактная плавающая панель — только иконки, у активной вкладки появляется подпись в «пилюле» */
+-html[data-st=material] .tabs{padding:0 14px 12px;background:none}
+-html[data-st=material] .tabs .in{max-width:440px;background:color-mix(in srgb,var(--card2) 92%,var(--pink) 8%);border:1px solid var(--line);border-radius:30px;box-shadow:0 10px 28px -10px #000d,0 2px 6px -2px #0006;padding:6px;gap:2px}
+-html[data-st=material] .tab{height:48px;flex:1 1 0;flex-direction:row;gap:0;border-radius:24px;color:var(--mut);font:700 13.5px/1 Manrope,sans-serif;padding:0 4px}
+-html[data-st=material] .tab.on{flex:2.6 1 0;color:var(--ink)}
+-html[data-st=material] .tab .ic{width:28px;height:28px;border-radius:0;flex:none}
++html[data-st=material] .tabs{padding:0 22px 10px;background:none}
++html[data-st=material] .tabs .in{max-width:360px;background:color-mix(in srgb,var(--card2) 92%,var(--pink) 8%);border:1px solid var(--line);border-radius:26px;box-shadow:0 10px 28px -10px #000d,0 2px 6px -2px #0006;padding:4px;gap:0}
++html[data-st=material] .tab{height:42px;flex:1 1 0;flex-direction:row;gap:0;border-radius:21px;color:var(--mut);font:700 12px/1 Manrope,sans-serif;padding:0 2px}
++html[data-st=material] .tab.on{flex:2.4 1 0;color:var(--ink)}
++html[data-st=material] .tab .ic{width:22px;height:22px;border-radius:0;flex:none}
++html[data-st=material] .tab svg{width:20px;height:20px}
+ html[data-st=material] .tab .tl{max-width:0;opacity:0;overflow:hidden;transition:opacity .25s .05s;text-overflow:clip}
+-html[data-st=material] .tab.on .tl{max-width:96px;opacity:1;margin-left:6px}
++html[data-st=material] .tab.on .tl{max-width:84px;opacity:1;margin-left:5px}
+ html[data-st=material] .tab.on .ic{color:var(--pink)}
+ html[data-st=material] .tabs .in.lift .tab.hov{color:var(--ink)}
+-html[data-st=material] .ind{border-radius:24px;background:var(--tonal);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pink) 25%,transparent)}
++html[data-st=material] .ind{border-radius:21px;background:var(--tonal);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pink) 25%,transparent)}
+ html[data-st=glass] .tabs{padding:8px 18px 14px}
+@@ -377,3 +380,23 @@
+ .cb.mine.grp{border-top-right-radius:8px;border-top-left-radius:18px}
+-.cb.pend{opacity:.6}.cb.sel{transform:scale(.97)}.cb.flash{background:color-mix(in srgb,var(--pink) 40%,var(--card))}
++.cb.pend{opacity:.6}
++/* свои роли */
++.rtag{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:0 7px;border-radius:99px;font:800 10.5px/1.6 Manrope,sans-serif;color:var(--c);background:color-mix(in srgb,var(--c) 18%,transparent);border:1px solid color-mix(in srgb,var(--c) 42%,transparent);vertical-align:1px;white-space:nowrap;max-width:60vw;overflow:hidden;text-overflow:ellipsis}
++.tagsel{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
++.rtagb{border:1px solid color-mix(in srgb,var(--c,#888) 45%,transparent);background:color-mix(in srgb,var(--c,#888) 14%,var(--card2));color:var(--ink);border-radius:99px;padding:8px 12px;font:700 13px Manrope,sans-serif;cursor:pointer}
++.rtagb.on{background:var(--c);color:#fff;box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 35%,transparent)}
++.rlr{display:flex;gap:6px;align-items:center;margin-bottom:8px}
++.rlr input{min-width:0;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);padding:0 10px;font:600 14px Manrope,sans-serif}
++.rlr .rle{width:48px;text-align:center;flex:none;padding:0;font-size:18px}.rlr .rln{flex:1}.rlr .rlc{width:42px;flex:none;padding:3px}
++.rld{width:38px;height:40px;flex:none;border:0;border-radius:12px;background:color-mix(in srgb,#ff3b30 18%,transparent);color:#ff6b6b;font-size:15px;cursor:pointer}
++/* анимации сообщений: моё «вылетает» снизу из поля ввода, чужое мягко выплывает слева */
++@keyframes cbSend{0%{opacity:0;transform:translate3d(0,30px,0) scale(.8)}55%{opacity:1}100%{opacity:1;transform:none}}
++@keyframes cbIn{0%{opacity:0;transform:translate3d(-12px,14px,0) scale(.92)}100%{opacity:1;transform:none}}
++.cb.nw{animation:cbIn .34s cubic-bezier(.2,.9,.3,1.12) both;transform-origin:0 100%}
++.cb.mine.nw{animation:cbSend .38s cubic-bezier(.2,.9,.3,1.15) both;transform-origin:100% 100%}
++.cb.pend.nw{animation-fill-mode:backwards}
++.cb{transition:transform .15s,background .3s,opacity .25s}
++@keyframes sendFly{0%{transform:none}35%{transform:translate(14px,-14px) scale(.6);opacity:0}36%{transform:translate(-12px,12px) scale(.6);opacity:0}100%{transform:none;opacity:1}}
++#chsend.fly svg{animation:sendFly .42s cubic-bezier(.3,.8,.3,1)}
++.chl{scroll-behavior:auto}
++@media(prefers-reduced-motion:reduce){.cb.nw,.cb.mine.nw,#chsend.fly svg{animation:none}}.cb.sel{transform:scale(.97)}.cb.flash{background:color-mix(in srgb,var(--pink) 40%,var(--card))}
+ .cn{font:800 12.5px Manrope,sans-serif;margin-bottom:2px}
+@@ -696,2 +719,3 @@
+     <p id="gtext">Придумай ник и подтверди вход через Telegram-бота.</p>
++    <div id="grsn" class="grsn" hidden><b>Причина</b><span id="grsnt"></span></div>
+     <form id="gform" autocomplete="off"><input id="gnick" maxlength="24" placeholder="Твой ник" enterkeyhint="go" autocapitalize="off" spellcheck="false"></form>
+@@ -920,3 +944,3 @@
+ }
+-function startFx(){cancelAnimationFrame(raf);size();seed();shoot=null;meteors=[];cx.clearRect(0,0,W,Hh);if(fxk()!=="off")raf=requestAnimationFrame(frame)}
++function startFx(){cancelAnimationFrame(raf);cv.style.display=fxk()==="off"?"none":""; /* без эффекта холст убираем совсем — иначе вся страница уходит в отдельный огромный слой и тормозит */size();seed();shoot=null;meteors=[];cx.clearRect(0,0,W,Hh);if(fxk()!=="off")raf=requestAnimationFrame(frame)}
+ addEventListener("resize",()=>{clearTimeout(window._rs);window._rs=setTimeout(startFx,150)});
+@@ -1254,3 +1278,3 @@
+   for(let i=0;i<5;i++)$("p"+i).hidden=i!==n;
+-  const pg=$("p"+n);pg.style.setProperty("--dx",(n>prev?22:-22)+"px");pg.classList.remove("pg-in");void pg.offsetWidth;pg.classList.add("pg-in");clearTimeout(pg._a);pg._a=setTimeout(()=>pg.classList.remove("pg-in"),800);
++  const pg=$("p"+n);pg.style.setProperty("--dx",(n>prev?14:-14)+"px");pg.classList.add("pg-in");clearTimeout(pg._a);pg._a=setTimeout(()=>pg.classList.remove("pg-in"),300); /* страница была скрыта — анимация и так стартует заново, пересчёт раскладки не нужен */
+   $("ttl").textContent=TITLES[n];
+@@ -1521,3 +1545,3 @@
+   h+=`<div class="cb${m.mine?" mine":""}${grp?" grp":""}${m.pend?" pend":""}${onlyMedia?" media":""}${emo?" emo":""}" data-id="${m.id}">`+
+-    (!m.mine&&!grp?`<span class="cav" style="background:${nickCol(m.nick)}">${esc([...(m.nick||"?")][0].toUpperCase())}</span><div class="cn" style="color:${nickCol(m.nick)}">${esc(m.nick)}</div>`:"")+
++    (!m.mine&&!grp?`<span class="cav" style="background:${nickCol(m.nick)}">${esc([...(m.nick||"?")][0].toUpperCase())}</span><div class="cn" style="color:${nickCol(m.nick)}">${esc(m.nick)}${tagHtml(m.tag)}</div>`:"")+
+     (m.reply?`<div class="crp" data-to="${m.reply.id}"><b>${esc(m.reply.nick)}</b>${esc(m.reply.text)}</div>`:"")+
+@@ -1530,2 +1554,9 @@
+ function tickUpdate(){CHM.querySelectorAll(".cb.mine .ctk:not(.rd)").forEach(t=>{const id=+t.closest(".cb").dataset.id;if(id<=(CH.rd||0)){t.classList.add("rd");t.textContent="✓✓"}})}
++/* свои роли (создаёт владелец): id → {name, emoji, color} */
++let TAGS={},TAGV=0;
++function setTags(list,v){TAGS={};(list||[]).forEach(r=>TAGS[r.id]=r);if(v!==undefined)TAGV=v}
++const tagHtml=id=>{const r=id&&TAGS[id];return r?`<span class="rtag" style="--c:${r.color}">${esc(r.emoji||"")}${r.emoji?" ":""}${esc(r.name)}</span>`:""};
++function tagSec(cur){const L=Object.values(TAGS);
++  if(!L.length)return myRank()===3?`<div class="hint2">🏷 Своих ролей пока нет — создай их в панели → ⚙️ Опции</div>`:"";
++  return `<div class="hint2" style="margin:8px 0 0;font-weight:800;color:var(--ink)">🏷 Роль</div><div class="tagsel">${L.map(r=>`<button class="rtagb${r.id===cur?" on":""}" data-ua="tag" data-tag="${r.id}" style="--c:${r.color}">${esc(r.emoji||"")} ${esc(r.name)}</button>`).join("")}${cur&&TAGS[cur]?`<button class="rtagb" data-ua="tag" data-tag="">✕ Без роли</button>`:""}</div>`}
+ const linkify=s=>s.replace(/(^|\s)@([\p{L}\p{N}._-]{2,20})/gu,'$1<b class="cmen">@$2</b>');
+@@ -1548,9 +1579,12 @@
+   const start=CH.msgs.length-list.length;let h="";
+-  for(let i=start;i<CH.msgs.length;i++)h+=bubble(CH.msgs[i],CH.msgs[i-1]);
++  for(let i=start;i<CH.msgs.length;i++){let b=bubble(CH.msgs[i],CH.msgs[i-1]);if(!CH.msgs[i].mine)b=b.replace('<div class="cb','<div class="cb nw');h+=b}
+   CHM.insertAdjacentHTML("beforeend",h);chRendered=CH.msgs.length;
+-  if(atBottom||list.some(m=>m.mine))CHL.scrollTop=CHL.scrollHeight;else $("chnew").hidden=false;
++  if(list.some(m=>m.mine))chBottom(false);else if(atBottom)chBottom(true);else $("chnew").hidden=false;
+ }
++const pendSeen=new Set();
+ function pendRender(){
+-  CHP.innerHTML=Object.values(CH.pend).map(p=>bubble(p,null).replace(/^<div class="chday">.*?<\/div>/,"")).join("");
++  CHP.innerHTML=Object.values(CH.pend).map(p=>{let h=bubble(p,null).replace(/^<div class="chday">.*?<\/div>/,"");
++    if(!pendSeen.has(p.id)){pendSeen.add(p.id);h=h.replace('class="cb','class="cb nw')}return h}).join("");
+ }
++const chBottom=smooth=>{const top=CHL.scrollHeight;if(smooth&&!reduce)CHL.scrollTo({top,behavior:"smooth"});else CHL.scrollTop=top};
+ function chatMerge(r,mode){
+@@ -1559,2 +1593,3 @@
+   const gone=new Set(r.gone||[]);let added=[],removed=false;
++  if(r.roles){const was=JSON.stringify(TAGS);setTags(r.roles,r.rv);if(was!==JSON.stringify(TAGS)&&mode==="new")removed=true} /* роли поменялись — перерисуем плашки */
+   if(mode==="old"){CH.msgs=r.msgs.concat(CH.msgs);if(r.msgs.length<60)CH.more=false}
+@@ -1582,3 +1617,3 @@
+   if(document.hidden||CH.busy){chatSchedule();return}
+-  CH.busy=true;const r=await api(CH.last?"chat?after="+CH.last+"&rs="+(CH.rs||0):"chat");CH.busy=false;
++  CH.busy=true;const r=await api(CH.last?"chat?after="+CH.last+"&rs="+(CH.rs||0)+"&rv="+TAGV:"chat");CH.busy=false;
+   if(!CH.open)return;
+@@ -1659,5 +1694,6 @@
+     <div class="hint2">${muted?`🔇 в муте до ${hm(x.mute)}${x.mute-Date.now()>86400e3?", "+new Date(x.mute).toLocaleDateString("ru"):""}<br>`:""}${x.on?"в беседе сейчас":lastSeen(x.last)}</div>
+-    <div class="aact">${muted?B("unmute","🔊 Размутить"):B("mute","🔇 Замутить в беседе")}
+-    ${mr===3?rk===2?B("unadm","⭐ Снять админку"):B("adm","⭐ Сделать админом"):""}
+-    ${mr>=2&&rk<2?rk===1?B("unmod","🛡 Снять модерку"):B("mod","🛡 Дать модерку"):""}</div>`,{hwid:x.pid,nick:x.nick,after:()=>setTimeout(membersShow,250)});
++    ${mr>=2?tagSec(x.tag):""}
++    <div class="aact">${x.me?"":muted?B("unmute","🔊 Размутить"):B("mute","🔇 Замутить в беседе")}
++    ${x.me?"":mr===3?rk===2?B("unadm","⭐ Снять админку"):B("adm","⭐ Сделать админом"):""}
++    ${!x.me&&mr>=2&&rk<2?rk===1?B("unmod","🛡 Снять модерку"):B("mod","🛡 Дать модерку"):""}</div>`,{hwid:x.pid,nick:x.nick,after:()=>setTimeout(membersShow,250)});
+ }
+@@ -1669,4 +1705,4 @@
+   L.previousElementSibling.innerHTML=`👥 Участники · ${r.list.length}${on?` <small style="font:600 13px Manrope,sans-serif;color:#3ddc84">· ${on} в беседе</small>`:""}`;
+-  const staff=!!r.role;
+-  L.innerHTML=r.list.map((x,i)=>`<div class="mrow${staff&&x.can?" tap":""}" ${staff&&x.can?`data-i="${i}"`:""}>${avatar(x.nick,x.on)}<div class="tx"><b>${esc(x.nick)}${x.me?' <span class="mtag">ты</span>':""}${x.role?` <span class="mtag r-${x.role}">${ROLE_RU[x.role]}</span>`:""}${x.mute>Date.now()?' <span class="mtag mu">🔇 мут</span>':""}</b><small class="${x.on?"on":""}">${x.on?"в беседе сейчас":lastSeen(x.last)}</small></div>${staff&&x.can?'<span class="mgo">›</span>':""}</div>`).join("")+
++  const staff=!!r.role;if(r.roles)setTags(r.roles);const tp=x=>staff&&(x.can||x.me&&(RK[r.role]||0)>=2);
++  L.innerHTML=r.list.map((x,i)=>`<div class="mrow${tp(x)?" tap":""}" ${tp(x)?`data-i="${i}"`:""}>${avatar(x.nick,x.on)}<div class="tx"><b>${esc(x.nick)}${tagHtml(x.tag)}${x.me?' <span class="mtag">ты</span>':""}${x.role?` <span class="mtag r-${x.role}">${ROLE_RU[x.role]}</span>`:""}${x.mute>Date.now()?' <span class="mtag mu">🔇 мут</span>':""}</b><small class="${x.on?"on":""}">${x.on?"в беседе сейчас":lastSeen(x.last)}</small></div>${tp(x)?'<span class="mgo">›</span>':""}</div>`).join("")+
+     `<div class="gmsg">Здесь все, кто заходил во вкладку «Класс» за последние 4 месяца.${staff?"<br>Нажми на человека, чтобы замутить или размутить.":""}</div>`;
+@@ -1704,3 +1740,4 @@
+   const rep=CH.reply,k="t"+(++CH.pn),pm={id:k,nick:"",text,at:Date.now(),mine:true,pend:true,reply:rep?{id:rep.id,nick:rep.nick,text:(rep.prev||rep.text||"").slice(0,90)}:null};
+-  CH.pend[k]=pm;CHT.value="";chatGrow();chatReply(null);pendRender();CHL.scrollTop=CHL.scrollHeight;CH.act=Date.now();try{bridge.haptic()}catch(x){}
++  CH.pend[k]=pm;const sb=$("chsend");sb.classList.remove("fly");requestAnimationFrame(()=>sb.classList.add("fly"));clearTimeout(sb._f);sb._f=setTimeout(()=>sb.classList.remove("fly"),450);
++  CHT.value="";chatGrow();chatReply(null);pendRender();chBottom(true);CH.act=Date.now();try{bridge.haptic()}catch(x){}
+   typAt=0;const r=await api("chat/send",{text,reply:rep?rep.id:0});
+@@ -1839,3 +1876,3 @@
+ $("chx").onclick=chatClose;
+-$("chnew").onclick=()=>{$("chnew").hidden=true;CHL.scrollTop=CHL.scrollHeight};
++$("chnew").onclick=()=>{$("chnew").hidden=true;chBottom(true)};
+ CHL.addEventListener("scroll",async()=>{
+@@ -1979,3 +2016,4 @@
+   $("admtabs").querySelectorAll("button").forEach(b=>b.hidden=md&&(b.dataset.t==="sum"||b.dataset.t==="set"));
+-  AV.classList.add("on");fxHold(1e9);admTab(ADM.tab)}
++  AV.classList.add("on");fxHold(1e9);admTab(ADM.tab);
++  if(!md)api("admin/roles").then(r=>{if(r.ok){setTags(r.list,r.v);ADM.roles=r.list.map(x=>({...x}));if(ADM.tab==="set")admRender()}})}
+ function admClose(){AV.classList.remove("on");fxHoldT=0;if(tab===4)clubLoad(true)}
+@@ -1996,3 +2034,5 @@
+       <div class="ams">${mt.on?"Сейчас оно открывается только у админов. Остальные видят экран «Технические работы».":"Можно закрыть его для всех, кроме тебя, пока что-то чинишь."}</div>
+-      <textarea id="amtext" maxlength="300" rows="2" placeholder="Текст для класса (необязательно): например, «Чиню беседу, вернусь через час»">${esc(mt.text||"")}</textarea>
++      <div class="ams" style="margin:10px 0 4px;color:var(--ink);font-weight:800">Причина техработ</div>
++      <textarea id="amtext" maxlength="300" rows="2" placeholder="Её увидят все на экране техработ. Например: «Чиню беседу, вернусь через час»">${esc(mt.text||"")}</textarea>
++      ${mt.on?`<button class="cta" data-x="mtupd" style="background:var(--card2);color:var(--ink);margin-bottom:8px">💾 Обновить причину</button>`:""}
+       <button class="cta" data-x="maint" style="${mt.on?"background:#34c759":"background:#ff3b30"}">${mt.on?"✅ Открыть приложение для всех":"🛠 Закрыть на техработы"}</button>
+@@ -2020,2 +2060,8 @@
+   }
++  if(t==="set"&&CL.feed&&CL.feed.owner&&ADM.roles){
++    h+=`<div class="chd"><div class="h3">🏷 Свои роли</div></div><div class="cset" style="padding:12px 14px">
++      <div style="font-size:13px;color:var(--mut);margin-bottom:10px">Плашка у ника в беседе — придумай любые. Выдают ты и админы: беседа → нажми на шапку → выбери человека.</div>
++      ${ADM.roles.map((r,i)=>`<div class="rlr"><input class="rle" maxlength="8" value="${esc(r.emoji||"")}" placeholder="😎"><input class="rln" maxlength="24" value="${esc(r.name)}" placeholder="Название роли"><input type="color" class="rlc" value="${r.color||"#9b8cff"}"><button class="rld" data-x="rdel" data-i="${i}" aria-label="Удалить">✕</button></div>`).join("")||`<div class="hint2" style="margin-bottom:8px">Пока ни одной роли.</div>`}
++      <div style="display:flex;gap:8px;margin-top:6px"><button class="fxb" style="flex:1" data-x="radd">＋ Роль</button><button class="cta" style="flex:1;margin:0" data-x="rsave">💾 Сохранить</button></div></div>`;
++  }
+   if(t==="set"){const s=ADM.stats||{},q=s.quarters||((SY&&SY.data&&SY.data.periods)||Q_FALLBACK).filter(x=>x&&x.start&&(!x.type||x.type==="quarter")).slice(0,4);
+@@ -2047,2 +2093,3 @@
+     <div class="hint2">${(ST[u.status]||["",u.status]).join(" ")}${muted?` · 🔇 мут до ${hm(u.mute)}${u.mute-Date.now()>86400e3?", "+new Date(u.mute).toLocaleDateString("ru"):""}`:""}<br>📱 ${esc(u.model||"—")}${u.tg?`<br>✈️ ${u.tg.user?"@"+esc(u.tg.user):esc(u.tg.name||"")} (${u.tg.id})`:""}<br>💬 ${u.msgs} сообщ. · 🗳 ${u.polls} опрос. · ${u.seen?"был "+ago(u.seen):"не заходил в «Класс»"}<br><span style="font-size:11px">HWID: ${u.hwid}</span></div>
++    ${self||rk<mine?tagSec(u.tag):""}
+     <div class="aact">${!self&&rk>=mine?`<div class="hint2">${rk===3?"Это владелец 👑 — им управлять нельзя":"Это тоже админ ⭐ — трогать его может только владелец"}</div></div>`:`${u.status==="pending"||u.status==="new"?B("approve","✅ Одобрить"):""}
+@@ -2063,2 +2110,3 @@
+     const a=b.dataset.ua;
++    if(a==="tag"){const r=await api("admin/tag",{hwid:u.hwid,msg:u.msg,tag:b.dataset.tag});admDone(r,b.dataset.tag?"🏷 Роль выдана":"Роль снята",close,u);return}
+     if(a==="mute"){m.querySelector(".aact").innerHTML=`<input id="mreason" maxlength="80" placeholder="Причина (необязательно)">`+[[15,"15 минут"],[60,"1 час"],[1440,"1 день"],[10080,"7 дней"],[5256000,"Навсегда"]].map(([n,l])=>`<button class="fxb" data-mm="${n}">${l}</button>`).join("");return}
+@@ -2081,2 +2129,9 @@
+   if(a==="gopend"){ADM.flt="pending";admTab("ppl");return}
++  if(a==="radd"||a==="rdel"||a==="rsave"){
++    const rows=[...$("admbody").querySelectorAll(".rlr")];ADM.roles=rows.map((el,i)=>({...(ADM.roles[i]||{}),emoji:el.querySelector(".rle").value.trim(),name:el.querySelector(".rln").value.trim(),color:el.querySelector(".rlc").value}));
++    if(a==="radd"){const C=["#ff5c8a","#ffb340","#3ddc84","#6ea8ff","#b38cff","#00d1c1"];ADM.roles.push({id:"",emoji:"",name:"",color:C[ADM.roles.length%C.length]});admRender();const ins=$("admbody").querySelectorAll(".rln");if(ins.length)ins[ins.length-1].focus();return}
++    if(a==="rdel"){ADM.roles.splice(+x.dataset.i,1);admRender();toast("Не забудь сохранить");return}
++    const r=await api("admin/roles",{list:ADM.roles.filter(x=>x.name)});
++    if(r.ok){ADM.roles=r.list.map(x=>({...x}));setTags(r.list,r.v);toast("🏷 Роли сохранены");admRender();if(CH.open)chatRender()}else toast(r.error||"Не получилось");return}
++  if(a==="mtupd"){const r=await api("admin/maint",{on:true,text:$("amtext").value});if(r.ok){ADM.stats.maint=r.maint;toast("💾 Причина обновлена");admRender()}else toast(r.error||"Не получилось");return}
+   if(a==="maint"){const on=!(ADM.stats.maint||{}).on;
+@@ -2356,3 +2411,4 @@
+     $("gtitle").textContent="🛠 Технические работы";
+-    $("gtext").textContent=mtext||"Приложение временно закрыто — админ что-то чинит. Как только закончит, всё откроется само.";
++    $("gtext").textContent="Приложение временно закрыто. Как только закончат, всё откроется само.";
++    $("grsn").hidden=!mtext;$("grsnt").textContent=mtext||"";
+     nickBox.hidden=true;btn.hidden=true;chk.hidden=false;
+@@ -2360,3 +2416,3 @@
+   }else if(st==="banned"){
+-    $("gtitle").textContent="Доступ закрыт";$("gtext").textContent="Это устройство заблокировано. Если это ошибка — напиши админу и назови HWID ниже.";
++    $("grsn").hidden=true;$("gtitle").textContent="Доступ закрыт";$("gtext").textContent="Это устройство заблокировано. Если это ошибка — напиши админу и назови HWID ниже.";
+     nickBox.hidden=true;btn.hidden=true;chk.hidden=false;
+diff -rN -U1 a/Raspisanie8D/bot/worker.js b/Raspisanie8D/bot/worker.js
+--- a/Raspisanie8D/bot/worker.js
++++ b/Raspisanie8D/bot/worker.js
+@@ -560,2 +560,3 @@
+         role: isAdminDev(env, d) ? "owner" : d.status === "approved" && d.adm ? "admin" : d.status === "approved" && d.mod ? "mod" : "",
++        tag: d.tag || "",
+         owner: isAdminDev(env, d), admin: !isAdminDev(env, d) && !!d.adm, mod: !isAdminDev(env, d) && !d.adm && !!d.mod, me: h === me,
+@@ -582,3 +583,37 @@
+     const r = await roleC(h);
+-    return json({ ok: true, pid: pe ? pe.pid : "", nick: pe ? pe.nick : "", role: r, me: h === me, mute: mu ? mu.until : 0, can: h !== me && rankOf(r) < myRank });
++    const td = await getDev(env, h);
++    return json({ ok: true, pid: pe ? pe.pid : "", nick: pe ? pe.nick : "", role: r, tag: (td && td.tag) || "", me: h === me, mute: mu ? mu.until : 0, can: h !== me && rankOf(r) < myRank });
++  }
++  if (path === "admin/roles" && req.method !== "POST") return json({ ok: true, ...(await rolesList(env)) });
++  // свои роли: список правит только владелец
++  if (path === "admin/roles" && req.method === "POST") {
++    if (myRank < 3) return json({ ok: false, error: "Роли создаёт только владелец 👑" }, 403);
++    const seen = new Set(), list = [];
++    for (const x of (Array.isArray(b.list) ? b.list : []).slice(0, 30)) {
++      const name = clean(x && x.name, 24);
++      if (!name) continue;
++      let id = String((x && x.id) || "").replace(/[^a-z0-9]/gi, "").slice(0, 12);
++      if (!id || seen.has(id)) id = Math.random().toString(36).slice(2, 10);
++      seen.add(id);
++      const emoji = clean(x.emoji, 8), color = /^#[0-9a-f]{6}$/i.test(x.color || "") ? x.color : "#9b8cff";
++      list.push({ id, name, emoji, color });
++    }
++    const v = { list, v: now };
++    await env.DB.put("cfg:roles", JSON.stringify(v));
++    return json({ ok: true, ...v });
++  }
++  // выдать / снять свою роль: владелец и админы (модеры — нет)
++  if (path === "admin/tag" && req.method === "POST") {
++    if (asMod || myRank < 2) return json({ ok: false, error: "Роли выдают владелец и админы" }, 403);
++    const h = String((await resolve()) || "").toUpperCase();
++    if (!HWID_RE.test(h)) return json({ ok: false, error: "Не найдено" });
++    if (h !== me && rankOf(await roleC(h)) >= myRank) return json({ ok: false, error: "Старшему роль менять нельзя" });
++    const d = await getDev(env, h);
++    if (!d) return json({ ok: false, error: "Нет такого устройства" });
++    const tag = String(b.tag || "");
++    if (tag && !(await rolesList(env)).list.some((r) => r.id === tag)) return json({ ok: false, error: "Нет такой роли" });
++    if (tag) d.tag = tag; else delete d.tag;
++    await putDev(env, h, d);
++    memberCache.at = 0;
++    return json({ ok: true, tag });
+   }
+@@ -911,5 +946,8 @@
+ // ---- участники беседы: роли кэшируем на 5 минут, чтобы не читать KV на каждый показ списка ----
+-const memberCache = { at: 0, roles: {} };
++const memberCache = { at: 0, roles: {}, tags: {} };
++// свои роли (создаёт владелец): [{id, name, emoji, color}] — просто плашка у ника, прав не даёт
++async function rolesList(env) { const v = await env.DB.get("cfg:roles", "json"); return v && Array.isArray(v.list) ? v : { list: [], v: 0 }; }
++async function memberTags(env, hwids) { await memberRoles(env, hwids); return memberCache.tags; }
+ async function memberRoles(env, hwids) {
+-  if (Date.now() - memberCache.at > 300e3) { memberCache.at = Date.now(); memberCache.roles = {}; }
++  if (Date.now() - memberCache.at > 300e3) { memberCache.at = Date.now(); memberCache.roles = {}; memberCache.tags = {}; }
+   const R = memberCache.roles, need = hwids.filter((h) => !(h in R));
+@@ -919,2 +957,3 @@
+       R[h] = !d || d.status !== "approved" ? "x" : isAdminDev(env, d) ? "owner" : d.adm ? "admin" : d.mod ? "mod" : "";
++      memberCache.tags[h] = (d && d.tag) || "";
+     }));
+@@ -1158,2 +1197,4 @@
+     const origin = url.origin;
++    const tags = await memberTags(env, [...new Set(rows.map((m) => m.hwid))]);
++    const rl = await rolesList(env), rvIn = +url.searchParams.get("rv") || 0;
+     const out = [];
+@@ -1162,3 +1203,3 @@
+       if (md && md.id) md = { ...md, url: await mediaUrl(env, origin, md.id) };
+-      out.push({ id: m.id, nick: m.nick, text: m.text, media: md, prev: preview(m), at: m.at, mine: m.hwid === hwid, reply: m.reply ? rm[m.reply] || null : null });
++      out.push({ id: m.id, nick: m.nick, text: m.text, media: md, prev: preview(m), at: m.at, mine: m.hwid === hwid, tag: tags[m.hwid] || undefined, reply: m.reply ? rm[m.reply] || null : null });
+     }
+@@ -1177,2 +1218,4 @@
+       msgs: out,
++      rv: rl.v || 0,
++      roles: !after || rvIn !== (rl.v || 0) ? rl.list : undefined,
+       gone: gone.map((g) => g.id),
+@@ -1204,3 +1247,3 @@
+     const rows = (await db.prepare("SELECT p.hwid, p.pid, p.nick, p.seen, r.at rat, n.chat_at FROM people p LEFT JOIN reads r ON r.hwid=p.hwid LEFT JOIN notif n ON n.hwid=p.hwid WHERE p.seen>?").bind(now - 120 * 86400e3).all()).results || [];
+-    const roles = await memberRoles(env, rows.map((r) => r.hwid));
++    const roles = await memberRoles(env, rows.map((r) => r.hwid)), tags = memberCache.tags;
+     const mu = myRank ? Object.fromEntries((((await db.prepare("SELECT hwid,until FROM mutes WHERE until>?").bind(now).all()).results) || []).map((x) => [x.hwid, x.until])) : {};
+@@ -1211,6 +1254,6 @@
+       const inChat = Math.max(r.rat || 0, r.chat_at || 0);
+-      list.push({ pid: r.pid, nick: r.nick, role, me: r.hwid === hwid, on: now - inChat < 30e3, last: Math.max(r.seen || 0, inChat), mute: myRank ? mu[r.hwid] || 0 : undefined, can: myRank ? r.hwid !== hwid && rankOf(role) < myRank : undefined });
++      list.push({ pid: r.pid, nick: r.nick, role, tag: tags[r.hwid] || "", me: r.hwid === hwid, on: now - inChat < 30e3, last: Math.max(r.seen || 0, inChat), mute: myRank ? mu[r.hwid] || 0 : undefined, can: myRank ? r.hwid !== hwid && rankOf(role) < myRank : undefined });
+     }
+     list.sort((a, b) => (b.me - a.me) || (b.on - a.on) || (b.last - a.last));
+-    return json({ ok: true, list, role: myRole });
++    return json({ ok: true, list, role: myRole, roles: (await rolesList(env)).list });
+   }
+diff -rN -U1 a/Raspisanie8D/whatsnew.txt b/Raspisanie8D/whatsnew.txt
+--- a/Raspisanie8D/whatsnew.txt
++++ b/Raspisanie8D/whatsnew.txt
+@@ -1,6 +1,5 @@
+-• ✨ Новый дизайн беседы: аватарки, аккуратные пузыри, поле ввода «пилюлей»
+-• 😍 Кто поставил реакции: зажми реакцию или нажми на сообщение → «Реакции»
+-• 🔊 Кнопка «Размутить» — в меню сообщения и в списке участников
+-• 👑 Роли: владелец, админы (назначает владелец) и модеры (назначают владелец и админы)
+-• 📱 Material 3: новая компактная нижняя панель
+-• ⚡ Фон «Сияние» и «Лава» рисуется в разы легче — меньше греется и садится батарея
++• 🏷 Свои роли: владелец создаёт любые роли (название, эмодзи, цвет), владелец и админы выдают их — плашка видна у ника в беседе
++• ⚡ Приложение стало заметно быстрее: вкладки переключаются без лагов, длинные списки не тормозят
++• 📱 Material 3: нижняя панель стала компактнее
++• 💬 Беседа плавнее: сообщение «вылетает» при отправке, новые мягко появляются, прокрутка вниз плавная
++• 🛠 Техработы: на экране видна причина, её можно поменять, не выключая техработы
