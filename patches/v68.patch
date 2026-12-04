@@ -1,0 +1,33 @@
+diff -rN -U0 a/Raspisanie8D/app/build.gradle.kts b/Raspisanie8D/app/build.gradle.kts
+--- a/Raspisanie8D/app/build.gradle.kts
++++ b/Raspisanie8D/app/build.gradle.kts
+@@ -13,2 +13,2 @@
+-        versionCode = 59
+-        versionName = "6.7"
++        versionCode = 60
++        versionName = "6.8"
+diff -rN -U0 a/Raspisanie8D/app/src/main/assets/index.html b/Raspisanie8D/app/src/main/assets/index.html
+--- a/Raspisanie8D/app/src/main/assets/index.html
++++ b/Raspisanie8D/app/src/main/assets/index.html
+@@ -1435 +1435,3 @@
+-  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(tab===n)showTab(n,prev)})); /* …а страница строится через кадр — анимация панели уже на видеокарте и не дёргается */
++  let shown=false;const go=()=>{if(shown)return;shown=true;if(tab===n)showTab(n,prev)};
++  requestAnimationFrame(()=>requestAnimationFrame(go)); /* …а страница строится через кадр — анимация панели уже на видеокарте и не дёргается */
++  setTimeout(go,120); /* видеокарта занята и кадры не идут — страницу всё равно показываем, а не ждём (раньше вкладка «не переключалась») */
+diff -rN -U0 a/Raspisanie8D/app/src/main/java/kz/school/raspisanie8d/ChatMedia.java b/Raspisanie8D/app/src/main/java/kz/school/raspisanie8d/ChatMedia.java
+--- a/Raspisanie8D/app/src/main/java/kz/school/raspisanie8d/ChatMedia.java
++++ b/Raspisanie8D/app/src/main/java/kz/school/raspisanie8d/ChatMedia.java
+@@ -73 +73,3 @@
+-                    Bitmap b = decodeScaled(c, uri, 1600);
++                    // аватарка (a…) — 384px, баннер (b…) — 1080px: огромная картинка в маленьком кружке грузит видеокарту и всё тормозит
++                    int side = tag.startsWith("a") ? 384 : tag.startsWith("b") ? 1080 : 1600;
++                    Bitmap b = decodeScaled(c, uri, side);
+diff -rN -U0 a/Raspisanie8D/whatsnew.txt b/Raspisanie8D/whatsnew.txt
+--- a/Raspisanie8D/whatsnew.txt
++++ b/Raspisanie8D/whatsnew.txt
+@@ -1,3 +1,2 @@
+-• 🔧 Жест «назад» в беседе с обоями: вместе с беседой уезжают и обои — больше нет белой дыры
+-• 🧮 «Решатель» и 🌐 «Браузер» переехали в настройки (⚙️) — внизу теперь 5 вкладок
+-• 💬 Плашка «потяни выше» больше не налезает на «Сегодня»
++• ⚡ Вкладки переключаются сразу, даже когда телефон нагружен (раньше из «Профиля» могло не переключаться)
++• 🖼 Аватарка и баннер теперь сжимаются под свой размер — меньше лагов в профиле и беседе. Перезалей их, чтобы стало легче
