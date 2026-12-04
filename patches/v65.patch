@@ -1,0 +1,346 @@
+diff -rN -U0 a/Raspisanie8D/app/build.gradle.kts b/Raspisanie8D/app/build.gradle.kts
+--- a/Raspisanie8D/app/build.gradle.kts
++++ b/Raspisanie8D/app/build.gradle.kts
+@@ -13,2 +13,2 @@
+-        versionCode = 56
+-        versionName = "6.4"
++        versionCode = 57
++        versionName = "6.5"
+diff -rN -U0 a/Raspisanie8D/app/src/main/assets/index.html b/Raspisanie8D/app/src/main/assets/index.html
+--- a/Raspisanie8D/app/src/main/assets/index.html
++++ b/Raspisanie8D/app/src/main/assets/index.html
+@@ -105,0 +106,2 @@
++/* скрытые вкладки не выкидываем из раскладки, а «замораживаем»: браузер их не рисует, но помнит — назад переключается мгновенно */
++#p0[hidden],#p1[hidden],#p2[hidden],#p3[hidden],#p4[hidden]{display:block;content-visibility:hidden}
+@@ -412,0 +415,12 @@
++/* стикеры */
++.cb.stk{background:none!important;box-shadow:none!important;border:0!important;padding:0!important}
++.cstk{display:block;width:150px;height:150px;object-fit:contain}.cstk.stkf{font-size:110px;line-height:150px;text-align:center}
++.cb.stk .ctm.abs{background:color-mix(in srgb,var(--bg) 70%,transparent);border-radius:99px;padding:1px 7px}
++.sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;padding:4px 2px 10px}.sg button{border:0;background:none;padding:4px;border-radius:14px;cursor:pointer;aspect-ratio:1}
++.sg button:active{background:var(--card2);transform:scale(.92)}.sg img,.sg .sgi{width:100%;height:100%;object-fit:contain;display:block}.sg .sgi.stkf{font-size:44px;display:grid;place-items:center}
++.scap{font:600 10.5px Manrope,sans-serif;color:var(--mut);text-align:center;padding:2px 0 12px}
++/* бот беседы */
++.cav.cbot{background:linear-gradient(135deg,#5b8cff,#9b5bff);font-size:16px}.cbn{color:#8fb0ff!important}.mtag.bot{background:color-mix(in srgb,#5b8cff 30%,transparent);font-size:10px;padding:1px 6px}
++.wach.sm{gap:4px;margin-bottom:6px}.wach.sm span{font-size:10.5px;padding:3px 7px;background:color-mix(in srgb,var(--ink) 8%,transparent)}
++.cce{display:flex;align-items:center;gap:8px;background:var(--card2);border-radius:14px;padding:8px 10px;margin-bottom:6px}.cce b{flex:1;font:700 14px Manrope,sans-serif}.cce.off b{opacity:.45;text-decoration:line-through}
++.cce button{width:38px;height:34px;border:0;border-radius:10px;background:var(--card);color:var(--ink);font-size:15px;cursor:pointer}.cce button:disabled{opacity:.3}
+@@ -690 +704 @@
+-    <button class="chb" id="chemo" aria-label="Смайлики и GIF">😊</button>
++    <button class="chb" id="chemo" aria-label="Смайлики, стикеры и GIF">😊</button>
+@@ -697 +711 @@
+-  <div class="chpanel" id="chpanel" hidden><div class="ptab" id="ptab"><button data-p="emo">😊 Смайлики</button><button data-p="gif">GIF</button></div><div class="pbody" id="pbody"></div></div>
++  <div class="chpanel" id="chpanel" hidden><div class="ptab" id="ptab"><button data-p="emo">😊 Смайлики</button><button data-p="stk">🦄 Стикеры</button><button data-p="gif">GIF</button></div><div class="pbody" id="pbody"></div></div>
+@@ -786 +800 @@
+-  const [h,s0,l0]=hsl(theme.accent);H=h;const st=document.documentElement.style;
++  const [h,s0,l0]=hsl(theme.accent);H=h;if(window.__fxp)window.__fxp({t:"hue",H});const st=document.documentElement.style;
+@@ -824 +838 @@
+-const openSheet=o=>{document.body.classList.toggle("open",o);if(o)renderSheet()};
++const openSheet=o=>{document.body.classList.toggle("open",o);o?fxHold(1e9):fxFree();if(o)renderSheet()};
+@@ -832,3 +846,8 @@
+-const cv=$("fx"),cx=cv.getContext("2d");let W=0,Hh=0,dpr=1,parts=[],raf=0,t0=performance.now(),shoot=null,touch=null;
+-const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+-function size(){const k=fxk();dpr=k==="aurora"||k==="lava"?.4:Math.min(devicePixelRatio||1,chatWallOn()?1:1.25); /* размытые пятна в низком разрешении выглядят так же, а рисуются в ~10 раз легче */W=innerWidth;Hh=innerHeight;cv.width=W*dpr;cv.height=Hh*dpr;cv.style.height=Hh+"px";cx.setTransform(dpr,0,0,dpr,0,0)} /* высота в пикселях: клавиатура не сплющивает фон */
++let cv=$("fx");const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
++let W=0,Hh=0,dpr=1;
++/* ===== движок эффектов фона =====
++   Рисует в своём потоке (Web Worker + OffscreenCanvas): интерфейс больше не ждёт фон и не лагает.
++   Если телефон так не умеет — тот же движок работает по-старому, в главном потоке. */
++function fxEngine(){
++  let cv=null,cx=null,W=0,Hh=0,dpr=1,H=330,k="off",parts=[],shoot=null,touch=null,raf=0,lastF=0,holdU=0,vis=true,red=false;
++  const t0=performance.now();
+@@ -837 +856 @@
+-  const k=fxk(),area=W*Hh/10000;
++  const area=W*Hh/10000;
+@@ -853,4 +871,0 @@
+-let lastF=0,scrolling=false,scrollT=0,fxHoldT=0;
+-const fxHold=ms=>{fxHoldT=Math.max(fxHoldT,performance.now()+ms)};
+-addEventListener("touchstart",()=>fxHold(400),{passive:true});addEventListener("touchmove",()=>fxHold(300),{passive:true});
+-addEventListener("scroll",()=>{scrolling=true;clearTimeout(scrollT);scrollT=setTimeout(()=>scrolling=false,160)},{passive:true});
+@@ -858,5 +873,6 @@
+-  // 30 кадров в секунду хватает для фона и вдвое легче для телефона
+-  // пока листаешь — фон замирает, вся мощность телефона уходит на прокрутку
+-  if(scrolling||now<fxHoldT||spRaf||document.body.classList.contains("open")||now-lastF<40||(chatIsOpen&&!chatWallOn())){raf=requestAnimationFrame(frame);return} /* беседа без обоев закрывает фон — не рисуем зря */
+-  lastF=now;
+-  const t=(now-t0)/1000,k=fxk();cx.clearRect(0,0,W,Hh);
++    raf=0;if(!vis||k==="off")return;
++    if(now<holdU){if(holdU-now<1500)raf=requestAnimationFrame(frame);return} /* долгая пауза — цикл стоит совсем, разбудит сообщение */
++    raf=requestAnimationFrame(frame);
++    if(now-lastF<40)return; /* 25 кадров в секунду фону хватает */
++    lastF=now;
++    const t=(now-t0)/1000;cx.clearRect(0,0,W,Hh);
+@@ -963 +979,11 @@
+-  if(!reduce&&k!=="off")raf=requestAnimationFrame(frame);
++  }
++
++  const go=()=>{cancelAnimationFrame(raf);raf=0;if(cv&&vis&&!red&&k!=="off")raf=requestAnimationFrame(frame)};
++  return d=>{
++    if(d.t==="init"){cv=d.c;cx=cv.getContext("2d")}
++    else if(d.t==="cfg"){k=d.k;H=d.H;W=d.W;Hh=d.Hh;dpr=d.dpr;red=d.reduce;cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr);cx.setTransform(dpr,0,0,dpr,0,0);seed();shoot=null;meteors=[];cx.clearRect(0,0,W,Hh);go()}
++    else if(d.t==="hue")H=d.H;
++    else if(d.t==="hold"){holdU=d.ms>0?Math.max(holdU,performance.now()+d.ms):0;if(!raf)go()}
++    else if(d.t==="vis"){vis=d.on;go()}
++    else if(d.t==="touch")touch=d.p;
++  };
+@@ -965 +991,18 @@
+-function startFx(){cancelAnimationFrame(raf);cv.style.display=fxk()==="off"?"none":""; /* без эффекта холст убираем совсем — иначе вся страница уходит в отдельный огромный слой и тормозит */size();seed();shoot=null;meteors=[];cx.clearRect(0,0,W,Hh);if(fxk()!=="off")raf=requestAnimationFrame(frame)}
++let fxW_=null,fxH_=null;
++const fxPost=m=>{if(fxW_)fxW_.postMessage(m);else if(fxH_)fxH_(m)};window.__fxp=fxPost;
++function fxMain(){fxW_=null;fxH_=fxEngine();const n=cv.cloneNode();cv.replaceWith(n);cv=n;fxH_({t:"init",c:cv});startFx()} /* запасной путь: рисуем в главном потоке */
++try{
++  if(!cv.transferControlToOffscreen||!window.Worker||!window.OffscreenCanvas)throw 0;
++  fxW_=new Worker(URL.createObjectURL(new Blob(["const h=("+fxEngine+")();self.onmessage=e=>h(e.data);"],{type:"text/javascript"})));
++  fxW_.onerror=()=>{try{fxW_.terminate()}catch(e){}fxMain()};
++  const off=cv.transferControlToOffscreen();fxW_.postMessage({t:"init",c:off},[off]);
++}catch(e){fxW_=null;fxH_=fxEngine();fxH_({t:"init",c:cv})}
++/* пауза фона: пока листаешь, жмёшь, открыто окно поверх */
++let fxHoldT=0,fxSL=0;
++const fxHold=ms=>{const n=performance.now();if(n+ms<=fxHoldT-50)return;fxHoldT=n+ms;fxPost({t:"hold",ms})};
++const fxFree=()=>{fxHoldT=0;fxPost({t:"hold",ms:0})};
++const fxScroll=()=>{const n=performance.now();if(n-fxSL>120){fxSL=n;fxHold(260)}};
++addEventListener("touchstart",()=>fxHold(400),{passive:true});addEventListener("touchmove",()=>fxHold(300),{passive:true});
++addEventListener("scroll",fxScroll,{passive:true});
++function size(){const k=fxk();dpr=k==="aurora"||k==="lava"?.4:Math.min(devicePixelRatio||1,chatWallOn()?1:1.25); /* размытые пятна в низком разрешении выглядят так же, а рисуются в ~10 раз легче */W=innerWidth;Hh=innerHeight;cv.style.height=Hh+"px"} /* высота в пикселях: клавиатура не сплющивает фон */
++function startFx(){const k=fxk();cv.style.display=k==="off"?"none":""; /* без эффекта холст убираем совсем — иначе вся страница уходит в отдельный огромный слой и тормозит */size();fxPost({t:"cfg",k,H,W,Hh,dpr,reduce})}
+@@ -968,3 +1011,3 @@
+-document.addEventListener("visibilitychange",()=>{if(document.hidden){cancelAnimationFrame(raf);clearInterval(tickT)}else{startFx();startTick()}});
+-addEventListener("pointermove",e=>{if(fxk()==="net")touch={x:e.clientX,y:e.clientY}},{passive:true});
+-addEventListener("pointerup",()=>{touch=null},{passive:true});
++document.addEventListener("visibilitychange",()=>{if(document.hidden){fxPost({t:"vis",on:false});clearInterval(tickT)}else{fxPost({t:"vis",on:true});startFx();startTick()}});
++addEventListener("pointermove",e=>{if(fxk()==="net")fxPost({t:"touch",p:{x:e.clientX,y:e.clientY}})},{passive:true});
++addEventListener("pointerup",()=>{if(fxk()==="net")fxPost({t:"touch",p:null})},{passive:true});
+@@ -1310 +1353 @@
+-  if(n===0){lastKeyReset();tick()}else if(n===3)solverInit();else if(n===4)clubOpen();else renderTab();
++  if(n===0){tick()} /* расписание само знает, когда что-то поменялось — заново не строим */else if(n===3)solverInit();else if(n===4)clubOpen();else renderTab();
+@@ -1477 +1520 @@
+-  const close=()=>{w.classList.remove("on");fxHoldT=0};
++  const close=()=>{w.classList.remove("on");fxFree()};
+@@ -1556,0 +1600,6 @@
++/* стикеры: анимированный набор Noto (Google, CC BY 4.0) + поиск стикеров GIPHY */
++const STK="1f602 1f923 1f60d 1f970 1f618 1f60e 1f914 1f928 1f644 1f62d 1f621 1f92f 1f631 1f973 1f634 1f92e 1f975 1f976 1f480 1f921 1f47b 1f47d 1f916 1f4a9 1f648 1f60f 1f62c 1f97a 1f971 1f92b 1f911 1f920 1f607 1f608 1f44d 1f44e 1f44f 1f64f 1f4aa 1f44b 1f91d 1f525 1f496 1f494 1f4af 2728 1f389 1f381 1f382 1f4a5 1f440 1f9e0 1f436 1f431 1f98a 1f43c 1f984 1f422 1f419 1f355 1f354 1f3c6 1f680 1f308".split(" ");
++const stkUrl=s=>`https://fonts.gstatic.com/s/e/notoemoji/latest/${s}/512.webp`;
++const stkChar=s=>String.fromCodePoint(...s.split("_").map(x=>parseInt(x,16)));
++let stkRecent=[];try{stkRecent=JSON.parse(localStorage.getItem("stk8d")||"[]")}catch(e){}
++const stkImg=(s,cls)=>`<img class="${cls}" src="${stkUrl(s)}" alt="${stkChar(s)}" loading="lazy" decoding="async" onerror="this.outerHTML='<span class=&quot;${cls} stkf&quot;>'+this.alt+'</span>'">`;
+@@ -1557,0 +1607,13 @@
++/* блоки карточки в том порядке, что выбрал человек: био, статистика, ачивки, «в классе с / ДР» */
++const CARD_BL={bio:"📝 Био",stats:"📊 Статистика",ach:"🏆 Ачивки",info:"📅 В классе с · 🎂 ДР"};
++function cardBlocks(c,small){
++  const lay=Array.isArray(c.layout)?c.layout:["bio","stats","ach","info"],P=small?"cc":"w";
++  const dd=t=>{const x=new Date(t);return x.getDate()+" "+MONS[x.getMonth()]+" "+x.getFullYear()},bd=c.bday?(+c.bday.slice(3))+" "+MONS[+c.bday.slice(0,2)-1]:"";
++  const ach=Array.isArray(c.ach)?c.ach:[];
++  return lay.map(b=>{
++    if(b==="bio")return c.bio?`<div class="${P}bio">${esc(c.bio)}</div>`:"";
++    if(b==="stats")return`<div class="${P}st"><${small?"span":"div"}><b>${c.msgs}</b>${small?"сообщ.":"сообщений"}</${small?"span":"div"}><${small?"span":"div"}><b>${c.reacts}</b>${small?"реакций":"реакций получено"}</${small?"span":"div"}><${small?"span":"div"}><b>${c.thanks}</b>спасибо</${small?"span":"div"}><${small?"span":"div"}><b>${c.points}</b>очков</${small?"span":"div"}></div>`;
++    if(b==="ach")return ach.length?`<div class="wach${small?" sm":""}">${ach.map(a=>`<span>${ACH_RU[a]||a}</span>`).join("")}</div>`:"";
++    if(b==="info")return c.since||bd?`<div class="wmeta">${c.since?"📅 В классе с "+dd(c.since):""}${c.since&&bd?" · ":""}${bd?"🎂 "+bd:""}</div>`:"";
++    return""}).join("");
++}
+@@ -1560,5 +1622,6 @@
+-  if(md.k==="card"&&md.c){const c=md.c; /* «кто я» — карточка прямо в беседе, нажми — откроется полный профиль */
+-    return`<div class="ccard" data-card="1"><div class="cct"><span class="wav sm" style="background:${nickCol(c.nick)}">${esc([...(c.nick||"?")][0].toUpperCase())}</span><div><b>${esc(c.nick)}</b><div>${c.role?`<span class="mtag r-${c.role}">${ROLE_RU[c.role]}</span>`:""}${tagHtml(c.tag)}</div></div></div>
+-      ${c.bio?`<div class="ccbio">${esc(c.bio)}</div>`:""}
+-      <div class="ccst"><span><b>${c.msgs}</b>сообщ.</span><span><b>${c.reacts}</b>реакций</span><span><b>${c.thanks}</b>спасибо</span><span><b>${c.points}</b>очков</span></div>
+-      <div class="ccft">🪪 кто я${c.ach?` · 🏆 ${c.ach} ачивок`:""} · нажми — профиль</div></div>`}
++  if(md.k==="card"&&md.c){const c=md.c; /* карточка от бота «кто я» — нажми, откроется полный профиль */
++    return`<div class="ccard" data-card="${esc(c.pid||"")}"><div class="cct"><span class="wav sm" style="background:${nickCol(c.nick)}">${esc([...(c.nick||"?")][0].toUpperCase())}</span><div><b>${esc(c.nick)}</b><div>${c.role?`<span class="mtag r-${c.role}">${ROLE_RU[c.role]}</span>`:""}${tagHtml(c.tag)}</div></div></div>
++      ${cardBlocks(typeof c.ach==="number"?{...c,ach:[]}:c,true)}
++      <div class="ccft">🪪 карточка · нажми — профиль</div></div>`}
++  if(md.k==="stk"&&/^[0-9a-f_]{4,30}$/.test(md.s||""))return stkImg(md.s,"cstk");
++  if(md.k==="gif"&&md.g&&md.st)return`<img class="cstk" src="${giphy(md.g)}" alt="Стикер" loading="lazy" decoding="async">`;
+@@ -1578,2 +1641,3 @@
+-  h+=`<div class="cb${m.mine?" mine":""}${grp?" grp":""}${m.pend?" pend":""}${onlyMedia?" media":""}${emo?" emo":""}" data-id="${m.id}">`+
+-    (!m.mine&&!grp?`<span class="cav" style="background:${nickCol(m.nick)}">${esc([...(m.nick||"?")][0].toUpperCase())}</span><div class="cn" style="color:${nickCol(m.nick)}">${esc(m.nick)}${tagHtml(m.tag)}</div>`:"")+
++  const stk=m.media&&(m.media.k==="stk"||m.media.st);
++  h+=`<div class="cb${m.mine?" mine":""}${grp?" grp":""}${m.pend?" pend":""}${onlyMedia?" media":""}${stk?" stk":""}${emo?" emo":""}" data-id="${m.id}">`+
++    (!m.mine&&!grp?(m.bot?`<span class="cav cbot">🤖</span><div class="cn cbn">${esc(m.nick)} <span class="mtag bot">бот</span></div>`:`<span class="cav" style="background:${nickCol(m.nick)}">${esc([...(m.nick||"?")][0].toUpperCase())}</span><div class="cn" style="color:${nickCol(m.nick)}">${esc(m.nick)}${tagHtml(m.tag)}</div>`):"")+
+@@ -1598,5 +1662,7 @@
+-    ${r.bio?`<div class="wbio">${esc(r.bio)}</div>`:r.self?`<div class="wbio wmut">Тут будет твоё био — расскажи о себе ✏️</div>`:""}
+-    <div class="wst"><div><b>${r.msgs}</b>сообщений</div><div><b>${r.reacts}</b>реакций получено</div><div><b>${r.thanks}</b>спасибо</div><div><b>${r.points}</b>очков</div></div>
+-    <div class="wmeta">📅 В классе с ${d(r.since)}${bd?` · 🎂 ${bd}`:""}</div>
+-    ${(r.ach||[]).length?`<div class="wach">${r.ach.map(a=>`<span>${ACH_RU[a]||a}</span>`).join("")}</div>`:""}
+-    ${r.self?`<div class="wbtn"><button class="fxb" data-w="role">🏷 Моя роль</button><button class="fxb" data-w="bio">✏️ Био</button></div>`:""}`;
++    ${r.self&&!r.bio&&(r.layout||[]).includes("bio")?`<div class="wbio wmut">Тут будет твоё био — расскажи о себе ✏️</div>`:""}${cardBlocks(r,false)}
++    ${r.self?`<div class="wbtn"><button class="fxb" data-w="role">🏷 Роль</button><button class="fxb" data-w="bio">✏️ Био</button><button class="fxb" data-w="cfg">⚙️ Карточка</button></div>`:""}`;
++  /* настройка карточки: какие блоки видны и в каком порядке */
++  let cf=r.cardCfg?{order:[...r.cardCfg.order],hide:[...r.cardCfg.hide]}:{order:["bio","stats","ach","info"],hide:[]};
++  const cfgUi=()=>`<h2>⚙️ Моя карточка</h2><div class="hint2" style="margin:0 0 8px">👁 — показывать или прятать, ↑↓ — порядок. Спрятанное другие не видят ни в профиле, ни в карточке от бота.</div>
++    ${cf.order.map((b,i)=>`<div class="cce${cf.hide.includes(b)?" off":""}"><b>${CARD_BL[b]}</b><button data-w="ceye" data-b="${b}">${cf.hide.includes(b)?"🙈":"👁"}</button><button data-w="cup" data-i="${i}" ${i?"":"disabled"}>↑</button><button data-w="cdn" data-i="${i}" ${i<cf.order.length-1?"":"disabled"}>↓</button></div>`).join("")}
++    <div style="display:flex;gap:8px;margin-top:8px"><button class="fxb" style="flex:1" data-w="back">← Назад</button><button class="cta" style="flex:1;margin:0" data-w="csave">💾 Сохранить</button></div>`;
+@@ -1616,0 +1683,4 @@
++    if(a==="cfg"){W.innerHTML=cfgUi();return}
++    if(a==="ceye"){const x=b.dataset.b;cf.hide=cf.hide.includes(x)?cf.hide.filter(y=>y!==x):[...cf.hide,x];W.innerHTML=cfgUi();return}
++    if(a==="cup"||a==="cdn"){const i=+b.dataset.i,j=a==="cup"?i-1:i+1;[cf.order[i],cf.order[j]]=[cf.order[j],cf.order[i]];W.innerHTML=cfgUi();return}
++    if(a==="csave"){const x=await api("me/cardcfg",cf);if(!x.ok){toast(x.error||"Не получилось");return}r.cardCfg=x.cardCfg;r.layout=x.cardCfg.order.filter(y=>!x.cardCfg.hide.includes(y));toast("⚙️ Карточка настроена");W.innerHTML=main();return}
+@@ -1709 +1779 @@
+-function chatClose(){CH.open=false;CHV.classList.remove("on");clearTimeout(CH.timer);fxHoldT=0;chatWallApply();chatMenu(false);chatPanel("");voiceAbort();CHT.blur();chatSeen();mvClose();vStop();if(tab===4)clubRender()}
++function chatClose(){CH.open=false;CHV.classList.remove("on");clearTimeout(CH.timer);fxFree();chatWallApply();chatMenu(false);chatPanel("");voiceAbort();CHT.blur();chatSeen();mvClose();vStop();if(tab===4)clubRender()}
+@@ -1716 +1786 @@
+-  fxHoldT=0;if(CH.open&&!on)fxHold(1e9); // без обоев фон под беседой не нужен — экономим батарею
++  fxFree();if(CH.open&&!on)fxHold(1e9); // без обоев фон под беседой не нужен — экономим батарею
+@@ -1722 +1792 @@
+-  fxHoldT=0;
++  fxFree();
+@@ -1724 +1794 @@
+-    $("wgrid").innerHTML=btns();document.body.classList.toggle("chwall",chatWallOn());fxHoldT=0;startFx()};
++    $("wgrid").innerHTML=btns();document.body.classList.toggle("chwall",chatWallOn());fxFree();startFx()};
+@@ -1734 +1804 @@
+-  const close=()=>{w.classList.remove("on");fxHoldT=0};
++  const close=()=>{w.classList.remove("on");fxFree()};
+@@ -1922,0 +1993,9 @@
++  if(which==="stk"){
++    $("pbody").innerHTML=`${stkRecent.length?`<div class="eh">Недавние</div><div class="sg">${stkRecent.map(x=>x.g?`<button data-g="${x.g}" data-w="${x.w}" data-h="${x.h}" data-st="1"><img src="${giphy(x.g)}" loading="lazy" alt="Стикер"></button>`:`<button data-stk="${x.s}">${stkImg(x.s,"sgi")}</button>`).join("")}</div>`:""}
++      <div class="eh">Анимированные</div><div class="sg">${STK.map(x=>`<button data-stk="${x}">${stkImg(x,"sgi")}</button>`).join("")}</div>
++      <div class="eh">Поиск стикеров</div><input id="gq" class="gq" placeholder="Например: кот, привет, ок…" autocomplete="off"><div class="sg" id="gg"></div><div class="gmsg" id="gmsg"></div>
++      <div class="scap">Анимированные стикеры: Noto Emoji, Google (CC BY 4.0) · поиск: GIPHY</div>`;
++    $("pbody").scrollTop=0;CH.gifQ=null;CH.stkMode=true;
++    let t=0;$("gq").oninput=()=>{clearTimeout(t);t=setTimeout(()=>{const q=$("gq").value.trim();if(q)gifLoad(q);else{$("gg").innerHTML="";$("gmsg").textContent=""}},450)};$("gq").onfocus=()=>CHV.classList.add("gifkb");$("gq").onblur=()=>setTimeout(()=>CHV.classList.remove("gifkb"),300) /* панель не прыгает под пальцем — тап попадает в стикер/GIF */;
++    return}
++  CH.stkMode=false;
+@@ -1925 +2004 @@
+-    let t=0;$("gq").oninput=()=>{clearTimeout(t);t=setTimeout(()=>gifLoad($("gq").value.trim()),450)};$("gq").onfocus=()=>CHV.classList.add("gifkb");$("gq").onblur=()=>CHV.classList.remove("gifkb")}
++    let t=0;$("gq").oninput=()=>{clearTimeout(t);t=setTimeout(()=>gifLoad($("gq").value.trim()),450)};$("gq").onfocus=()=>CHV.classList.add("gifkb");$("gq").onblur=()=>setTimeout(()=>CHV.classList.remove("gifkb"),300) /* панель не прыгает под пальцем — тап попадает в стикер/GIF */}
+@@ -1930 +2009 @@
+-  const r=await api("gif?q="+enc(q)+"&off="+CH.gifOff);CH.gifBusy=false;
++  const r=await api("gif?q="+enc(q)+"&off="+CH.gifOff+(CH.stkMode?"&st=1":""));CH.gifBusy=false;
+@@ -1935 +2014 @@
+-  $("gg").insertAdjacentHTML("beforeend",r.gifs.map(g=>`<button data-g="${g.id}" data-w="${g.w}" data-h="${g.h}"><img src="${giphy(g.id)}" loading="lazy" alt="GIF"></button>`).join(""));
++  $("gg").insertAdjacentHTML("beforeend",r.gifs.map(g=>`<button data-g="${g.id}" data-w="${g.w}" data-h="${g.h}"${CH.stkMode?' data-st="1"':""}><img src="${giphy(g.id)}" loading="lazy" alt="${CH.stkMode?"Стикер":"GIF"}"></button>`).join(""));
+@@ -1941,5 +2020,7 @@
+-  const g=e.target.closest("[data-g]");
+-  if(g){if(CH.mute>Date.now())return;chatPanel("");const k="g"+(++CH.pn),rep=CH.reply;
+-    CH.pend[k]={id:k,nick:"",text:"",at:Date.now(),mine:true,pend:true,media:{k:"gif",g:g.dataset.g,w:+g.dataset.w,h:+g.dataset.h},reply:rep?{id:rep.id,nick:rep.nick,text:(rep.prev||rep.text||"").slice(0,90)}:null};
+-    chatReply(null);pendRender();CHL.scrollTop=CHL.scrollHeight;CH.act=Date.now();
+-    const r=await api("chat/send",{gif:{id:g.dataset.g,w:+g.dataset.w,h:+g.dataset.h},reply:rep?rep.id:0});
++  const g=e.target.closest("[data-g],[data-stk]");
++  if(g){if(CH.mute>Date.now())return;const st=!!g.dataset.st||!!g.dataset.stk,keep=CH.panel==="stk";if(!keep)chatPanel("");const k="g"+(++CH.pn),rep=CH.reply;
++    const md=g.dataset.stk?{k:"stk",s:g.dataset.stk}:{k:"gif",g:g.dataset.g,w:+g.dataset.w,h:+g.dataset.h,st:st?1:0};
++    if(st){const it=md.k==="stk"?{s:md.s}:{g:md.g,w:md.w,h:md.h};stkRecent=[it].concat(stkRecent.filter(x=>(x.s||x.g)!==(it.s||it.g))).slice(0,16);try{localStorage.setItem("stk8d",JSON.stringify(stkRecent))}catch(x){}}
++    CH.pend[k]={id:k,nick:"",text:"",at:Date.now(),mine:true,pend:true,media:md,reply:rep?{id:rep.id,nick:rep.nick,text:(rep.prev||rep.text||"").slice(0,90)}:null};
++    chatReply(null);pendRender();chBottom(true);CH.act=Date.now();try{bridge.haptic()}catch(x){}
++    const r=await api("chat/send",md.k==="stk"?{stk:md.s,reply:rep?rep.id:0}:{gif:{id:md.g,w:md.w,h:md.h,st:md.st},reply:rep?rep.id:0});
+@@ -1952 +2033 @@
+-$("pbody").addEventListener("scroll",()=>{const p=$("pbody");if(CH.panel==="gif"&&p.scrollTop+p.clientHeight>p.scrollHeight-300)gifLoad(CH.gifQ||"",true)},{passive:true});
++$("pbody").addEventListener("scroll",()=>{const p=$("pbody");if((CH.panel==="gif"||CH.panel==="stk"&&CH.gifQ)&&p.scrollTop+p.clientHeight>p.scrollHeight-300)gifLoad(CH.gifQ||"",true)},{passive:true});
+@@ -1979 +2060,4 @@
+-  const av=e.target.closest(".cav,.cn,[data-card]");if(av){const el=av.closest(".cb");if(el&&el.dataset.id){chatMenu(false);whoShow({msg:el.dataset.id});return}}
++  const av=e.target.closest(".cav,.cn,[data-card]");if(av){const el=av.closest(".cb");if(el&&el.dataset.id){chatMenu(false);
++    if(av.dataset.card)whoShow({pid:av.dataset.card});
++    else if(av.closest(".cbot,.cbn"))toast("🤖 Бот беседы: напиши «кто я» — покажу твою карточку, ответь на сообщение «кто ты» — карточку автора");
++    else whoShow({msg:el.dataset.id});return}}
+@@ -1992 +2076 @@
+-CHL.addEventListener("scroll",()=>{scrolling=true;clearTimeout(scrollT);scrollT=setTimeout(()=>scrolling=false,220)},{passive:true});
++CHL.addEventListener("scroll",fxScroll,{passive:true});
+@@ -2039 +2123 @@
+-function hwClose(){$("cmw").classList.remove("on");HW.cur=null;HW.up=[];fxHoldT=0}
++function hwClose(){$("cmw").classList.remove("on");HW.cur=null;HW.up=[];fxFree()}
+@@ -2110 +2194 @@
+-function admClose(){AV.classList.remove("on");fxHoldT=0;if(tab===4)clubLoad(true)}
++function admClose(){AV.classList.remove("on");fxFree();if(tab===4)clubLoad(true)}
+@@ -2437 +2521 @@
+-function closeDraw(){DV.classList.remove("on");dUndo=[];fxHoldT=0}
++function closeDraw(){DV.classList.remove("on");dUndo=[];fxFree()}
+diff -rN -U0 a/Raspisanie8D/bot/worker.js b/Raspisanie8D/bot/worker.js
+--- a/Raspisanie8D/bot/worker.js
++++ b/Raspisanie8D/bot/worker.js
+@@ -423 +423 @@
+-const KIND_RU = { card: "🪪 Карточка «кто я»", photo: "📷 Фото", gif: "🎞 GIF", voice: "🎤 Голосовое", video: "🎬 Видео" };
++const KIND_RU = { stk: "🦄 Стикер", card: "🪪 Карточка «кто я»", photo: "📷 Фото", gif: "🎞 GIF", voice: "🎤 Голосовое", video: "🎬 Видео" };
+@@ -1008,0 +1009 @@
++  const cfg = cardCfgOf(d), show = cfg.order.filter((x) => !cfg.hide.includes(x)), on = (x) => self || show.includes(x);
+@@ -1010,5 +1011,8 @@
+-    self, pid: pe.pid || "", nick: d.nick, role: isAdminDev(env, d) ? "owner" : d.adm ? "admin" : d.mod ? "mod" : "", tag: tagOf(d, rl), bio: d.bio || "",
+-    since: Math.min(d.created || now, first.t || now), seen: pe.seen || 0,
+-    msgs: mc.n || 0, reacts: rx.n || 0, thanks: th.n || 0, points: pe.points || 0, ach,
+-    bday: (self || pe.show_bday) && pe.bday ? pe.bday : "",
+-    tagBan: self ? !!d.tagBan : undefined, roles: self ? rl : undefined,
++    self, pid: pe.pid || "", nick: d.nick, role: isAdminDev(env, d) ? "owner" : d.adm ? "admin" : d.mod ? "mod" : "", tag: tagOf(d, rl),
++    layout: show, // какие блоки и в каком порядке показывать (скрытые другим не отдаём вовсе)
++    bio: on("bio") ? d.bio || "" : "",
++    since: on("info") ? Math.min(d.created || now, first.t || now) : 0, seen: pe.seen || 0,
++    msgs: mc.n || 0, reacts: rx.n || 0, thanks: th.n || 0, points: pe.points || 0,
++    ach: on("ach") ? ach : [],
++    bday: on("info") && (self || pe.show_bday) && pe.bday ? pe.bday : "",
++    tagBan: self ? !!d.tagBan : undefined, roles: self ? rl : undefined, cardCfg: self ? cfg : undefined,
+@@ -1017 +1021,11 @@
+-const WHO_RE = /^кто\s*я\s*[?!.)]*$/i;
++const CARD_BLOCKS = ["bio", "stats", "ach", "info"];
++function cardCfgOf(d) {
++  const c = (d && d.cardCfg) || {};
++  const order = (Array.isArray(c.order) ? c.order : []).filter((x, i, a) => CARD_BLOCKS.includes(x) && a.indexOf(x) === i);
++  for (const x of CARD_BLOCKS) if (!order.includes(x)) order.push(x);
++  return { order, hide: (Array.isArray(c.hide) ? c.hide : []).filter((x) => CARD_BLOCKS.includes(x)) };
++}
++// снимок карточки для сообщения бота (то, что видно всем)
++const cardSnap = (c) => ({ pid: c.pid, nick: c.nick, role: c.role, tag: c.tag, layout: c.layout, bio: c.layout.includes("bio") ? c.bio : "", msgs: c.msgs, reacts: c.reacts, thanks: c.thanks, points: c.points, ach: c.layout.includes("ach") ? c.ach : [], since: c.layout.includes("info") ? c.since : 0, bday: c.layout.includes("info") ? c.bday : "" });
++const BOT = "BOT", BOT_NICK = "кто я";
++const WHO_RE = /^кто\s*я\s*[?!.)]*$/i, WHO_YOU = /^кто\s*ты\s*[?!.)]*$/i;
+@@ -1275 +1289 @@
+-    const tags = await memberTags(env, [...new Set(rows.map((m) => m.hwid))]);
++    const tags = await memberTags(env, [...new Set(rows.map((m) => m.hwid).filter((h) => h !== BOT))]);
+@@ -1281 +1295 @@
+-      out.push({ id: m.id, nick: m.nick, text: m.text, media: md, prev: preview(m), at: m.at, mine: m.hwid === hwid, tag: tags[m.hwid] || undefined, reply: m.reply ? rm[m.reply] || null : null });
++      out.push({ id: m.id, nick: m.nick, text: m.text, media: md, prev: preview(m), at: m.at, mine: m.hwid === hwid, bot: m.hwid === BOT || undefined, tag: tags[m.hwid] || undefined, reply: m.reply ? rm[m.reply] || null : null });
+@@ -1364,0 +1379,3 @@
++      if (b.gif.st) media.st = 1; // стикер GIPHY — без фона и без пузыря
++    } else if (b.stk && /^[0-9a-f]{4,5}(_[0-9a-f]{4,5}){0,3}$/.test(String(b.stk))) {
++      media = { k: "stk", s: String(b.stk) }; // анимированный стикер Noto
+@@ -1367,4 +1383,0 @@
+-    if (!media && WHO_RE.test(text)) { // «кто я» — в беседе появляется карточка, видно всем
+-      const c = await cardOf(env, hwid, hwid);
+-      if (c) media = { k: "card", c: { nick: c.nick, role: c.role, tag: c.tag, bio: c.bio, msgs: c.msgs + 1, reacts: c.reacts, thanks: c.thanks, points: c.points, ach: c.ach.length, since: c.since } };
+-    }
+@@ -1379,0 +1393,12 @@
++    // бот беседы: «кто я» — твоя карточка, «кто ты» ответом на сообщение — карточка автора
++    if (!media && (WHO_RE.test(text) || WHO_YOU.test(text))) {
++      let who = hwid, note = "";
++      if (WHO_YOU.test(text)) {
++        const to = reply && (await db.prepare("SELECT hwid FROM msgs WHERE id=? AND hidden=0").bind(reply).first());
++        if (!to) note = "Ответь на сообщение человека и напиши «кто ты» — покажу его карточку 🙂";
++        else if (to.hwid === BOT) note = "Я бот беседы 🤖 Напиши «кто я» — покажу твою карточку, а «кто ты» ответом на сообщение — карточку автора.";
++        else who = to.hwid;
++      }
++      const c = !note && (await cardOf(env, who, ""));
++      await db.prepare("INSERT INTO msgs(hwid,nick,text,media,reply,at) VALUES(?,?,?,?,?,?)").bind(BOT, BOT_NICK, c ? "" : note || "Не нашёл такого человека", c ? JSON.stringify({ k: "card", c: cardSnap(c) }) : null, msgId, now + 1).run();
++    }
+@@ -1506,0 +1532 @@
++    const kind = url.searchParams.get("st") === "1" ? "stickers" : "gifs"; // стикеры — прозрачные, как в Telegram
+@@ -1508,3 +1534,3 @@
+-      ? `https://api.giphy.com/v1/gifs/search?api_key=${env.GIPHY_KEY}&q=${encodeURIComponent(q)}&limit=24&offset=${off}&rating=pg-13&lang=ru`
+-      : `https://api.giphy.com/v1/gifs/trending?api_key=${env.GIPHY_KEY}&limit=24&offset=${off}&rating=pg-13`;
+-    const cache = caches.default, key = new Request("https://gif.cache/" + encodeURIComponent(q) + "/" + off);
++      ? `https://api.giphy.com/v1/${kind}/search?api_key=${env.GIPHY_KEY}&q=${encodeURIComponent(q)}&limit=24&offset=${off}&rating=pg-13&lang=ru`
++      : `https://api.giphy.com/v1/${kind}/trending?api_key=${env.GIPHY_KEY}&limit=24&offset=${off}&rating=pg-13`;
++    const cache = caches.default, key = new Request("https://gif.cache/" + kind + "/" + encodeURIComponent(q) + "/" + off);
+@@ -1640,0 +1667,5 @@
++  }
++  if (path === "me/cardcfg" && req.method === "POST") {
++    dev.cardCfg = cardCfgOf({ cardCfg: { order: b.order, hide: b.hide } });
++    await putDev(env, hwid, dev);
++    return json({ ok: true, cardCfg: dev.cardCfg });
+diff -rN -U0 a/Raspisanie8D/whatsnew.txt b/Raspisanie8D/whatsnew.txt
+--- a/Raspisanie8D/whatsnew.txt
++++ b/Raspisanie8D/whatsnew.txt
+@@ -1,17 +1,5 @@
+-• 🪪 «кто я» теперь появляется в беседе карточкой — её видят все, нажми на неё — откроется профиль
+-• 📌 Закреп из беседы: зажми сообщение → «Закрепить». Владелец решает, кто может: только он, он и админы или все
+-• 📌 На закрепе видно, кто его поставил; нажми — перейдёшь к сообщению
+-• 🙋 Напиши в беседу «кто я» — откроется твоя карточка: ник, роль, био, статистика
+-• 🏷 Каждый может поставить себе роль: из готовых или придумать свою (эмодзи, название, цвет)
+-• 👤 Нажми на аватарку в беседе или на человека в списке — откроется его профиль
+-• 🚫 Админы и владелец могут убрать роль и запретить человеку ставить роли
+-• 📱 Нижняя панель без лагов: анимация вкладок теперь идёт на видеокарте и не тормозит, пока открывается страница
+-• ⌨️ В беседе не лагает, когда печатаешь
+-• ⬇️ Прокрутка вниз в беседе всегда плавная
+-• 🌌 Обои в беседе больше не лагают: пока листаешь, фон замирает, а рисуется он легче
+-• ⌨️ Клавиатура больше не сбрасывает и не сплющивает фон
+-• 🏷 Свои роли: владелец создаёт любые роли (название, эмодзи, цвет), владелец и админы выдают их — плашка видна у ника в беседе
+-• ⚡ Приложение стало заметно быстрее: вкладки переключаются без лагов, длинные списки не тормозят
+-• 📱 Material 3: нижняя панель стала компактнее
+-• 💬 Беседа плавнее: сообщение «вылетает» при отправке, новые мягко появляются, прокрутка вниз плавная
+-• 🛠 Техработы: на экране видна причина, её можно поменять, не выключая техработы
++• ⚡ Приложение сильно быстрее: фон с эффектами теперь рисуется в отдельном потоке и больше не тормозит интерфейс, вкладки переключаются легче во всех стилях
++• 🤖 Бот беседы «кто я»: напиши «кто я» — он ответит твоей карточкой; ответь на чьё-то сообщение «кто ты» — пришлёт карточку автора
++• ⚙️ Свою карточку можно настроить: спрятать био, статистику, ачивки или дату и поменять их порядок
++• 🦄 Стикеры в беседе: набор анимированных стикеров и поиск стикеров, недавние сверху
++• 📌 Закреп из беседы и режимы закрепа (только владелец / с админами / все)
