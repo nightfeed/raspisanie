@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APK + Windows
 
 on:
   push:
@@ -59,6 +59,19 @@ jobs:
           cp Raspisanie8D/app/build/outputs/apk/debug/app-debug.apk "Raspisanie-$V.apk"
           if [ -s Raspisanie8D/whatsnew.txt ]; then cp Raspisanie8D/whatsnew.txt notes.txt; else echo "Версия $V" > notes.txt; fi
 
+      # Для Windows-версии: та же страница и скрипты (уже с патчами и server.json)
+      - name: Файлы для Windows
+        run: |
+          mkdir -p winapp
+          cp -r Raspisanie8D/app/src/main/assets/. winapp/
+          echo "${{ steps.ver.outputs.v }}" > winapp/version.txt
+          cp notes.txt winapp/notes.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winapp
+          path: winapp
+
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.v }}
@@ -66,3 +79,46 @@ jobs:
           body_path: notes.txt
           files: Raspisanie-${{ steps.ver.outputs.v }}.apk
           make_latest: true
+
+  # Windows-версия: окно с движком Edge (WebView2) и той же страницей. Собирается после APK и докладывается в тот же релиз.
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: winapp
+          path: winapp
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Иконка
+        working-directory: windows
+        run: |
+          pip install pillow
+          python make_icon.py
+
+      - name: Собрать программу
+        id: w
+        shell: pwsh
+        run: |
+          $v = (Get-Content winapp/version.txt -Raw).Trim()
+          dotnet build windows/Raspisanie8D.csproj -c Release -o out/Raspisanie8D
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          New-Item -ItemType Directory -Force out/Raspisanie8D/app | Out-Null
+          Copy-Item winapp/* out/Raspisanie8D/app -Recurse -Force
+          Copy-Item windows/win_app.js, windows/win_bilim.js out/Raspisanie8D/app
+          Get-ChildItem out/Raspisanie8D -Include *.pdb,*.xml -Recurse | Remove-Item
+          Compress-Archive -Path out/Raspisanie8D/* -DestinationPath "Raspisanie-Windows-$v.zip"
+          "v=$v" >> $env:GITHUB_OUTPUT
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.w.outputs.v }}
+          name: Расписание уроков ${{ steps.w.outputs.v }}
+          body_path: winapp/notes.txt
+          files: Raspisanie-Windows-${{ steps.w.outputs.v }}.zip
