@@ -1,0 +1,114 @@
+--- a/Raspisanie8D/app/build.gradle.kts
++++ b/Raspisanie8D/app/build.gradle.kts
+@@ -10,8 +10,8 @@
+         applicationId = "kz.school.raspisanie8d"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 49
+-        versionName = "5.7"
++        versionCode = 50
++        versionName = "5.8"
+     }
+ 
+     // Один и тот же ключ подписи — чтобы обновления ставились поверх старой версии.
+--- a/Raspisanie8D/app/src/main/assets/index.html
++++ b/Raspisanie8D/app/src/main/assets/index.html
+@@ -345,6 +345,10 @@
+ #udraw::after{content:"";position:absolute;inset:0;background:#000;opacity:var(--dim,.3)}
+ /* ---------- Беседа ---------- */
+ .chat{position:fixed;inset:0;z-index:14;background:var(--bg);display:none;flex-direction:column}
++/* обои беседы: холст эффектов поднимается под беседу и закрывает собой страницу */
++body.chwall #fx{z-index:14;background:var(--bg)}body.chwall .chat{background:transparent}
++.chwb{width:40px;height:40px;flex:none;border:0;border-radius:50%;background:none;color:var(--ink);font-size:20px;cursor:pointer}.chwb:active{background:var(--card)}
++.wgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.wgrid .fxb{width:100%;padding:0 6px}
+ .chat.on{display:flex;animation:chin .26s cubic-bezier(.2,.9,.25,1)}@keyframes chin{from{transform:translateX(30px);opacity:0}}
+ .chh{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--bg2)}
+ .chback{width:42px;height:42px;border:0;background:none;color:var(--ink);font-size:34px;line-height:1;cursor:pointer}
+@@ -588,7 +592,7 @@
+   </div>
+ </div>
+ <div class="chat" id="chat" role="dialog" aria-label="Беседа класса">
+-  <div class="chh"><button class="chback" id="chx" aria-label="Назад">‹</button><button class="chti chtib" id="chti" aria-label="Участники беседы"><b>Беседа 8 «Д»</b><small id="chs">подключаюсь…</small></button></div>
++  <div class="chh"><button class="chback" id="chx" aria-label="Назад">‹</button><button class="chti chtib" id="chti" aria-label="Участники беседы"><b>Беседа 8 «Д»</b><small id="chs">подключаюсь…</small></button><button class="chwb" id="chwall" aria-label="Обои беседы">🎨</button></div>
+   <div class="chpin" id="chpin" hidden></div>
+   <div class="chl" id="chl"><div id="chmsgs"></div><div id="chpend"></div></div>
+   <button class="chnew" id="chnew" hidden>↓ новые</button>
+@@ -733,12 +737,16 @@
+ $("gear").onclick=()=>openSheet(true);$("shade").onclick=$("done").onclick=()=>openSheet(false);
+ 
+ /* ---------- эффекты фона ---------- */
++/* обои беседы: свой эффект (из тех же, что в настройках), хранится только на этом телефоне */
++let chatWall="off";try{const w=localStorage.getItem("chatwall8d");if(FX.some(f=>f[0]===w))chatWall=w}catch(e){}
++let chatIsOpen=false;const chatWallOn=()=>chatIsOpen&&chatWall!=="off";
++const fxk=()=>chatWallOn()?chatWall:theme.fx;
+ const cv=$("fx"),cx=cv.getContext("2d");let W=0,Hh=0,dpr=1,parts=[],raf=0,t0=performance.now(),shoot=null,touch=null;
+ const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ function size(){dpr=Math.min(devicePixelRatio||1,1.25);W=innerWidth;Hh=innerHeight;cv.width=W*dpr;cv.height=Hh*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
+ const R=(a,b)=>a+Math.random()*(b-a);
+ function seed(){
+-  const k=theme.fx,area=W*Hh/10000;
++  const k=fxk(),area=W*Hh/10000;
+   if(k==="stars")parts=Array.from({length:Math.round(area*3.2)},()=>({x:R(0,W),y:R(0,Hh),r:R(.4,1.8),p:R(0,6.3),s:R(.6,2.2),c:Math.random()<.25}));
+   if(k==="net")parts=Array.from({length:Math.min(90,Math.round(area*1.4))},()=>({x:R(0,W),y:R(0,Hh),vx:R(-.3,.3),vy:R(-.3,.3)}));
+   if(k==="snow")parts=Array.from({length:Math.round(area*2.2)},()=>({x:R(0,W),y:R(0,Hh),r:R(1,3.6),v:R(.4,1.4),p:R(0,6.3)}));
+@@ -763,7 +771,7 @@
+   // пока листаешь — фон замирает, вся мощность телефона уходит на прокрутку
+   if(scrolling||now<fxHoldT||spRaf||document.body.classList.contains("open")||now-lastF<40){raf=requestAnimationFrame(frame);return}
+   lastF=now;
+-  const t=(now-t0)/1000,k=theme.fx;cx.clearRect(0,0,W,Hh);
++  const t=(now-t0)/1000,k=fxk();cx.clearRect(0,0,W,Hh);
+   const A=a=>`hsla(${H},90%,65%,${a})`,B=a=>`hsla(${H+40},90%,60%,${a})`;
+   if(k==="stars"){
+     for(const s of parts){const a=.25+.75*Math.abs(Math.sin(t*s.s+s.p));cx.fillStyle=s.c?A(a):`rgba(255,255,255,${a})`;cx.beginPath();cx.arc(s.x,s.y,s.r,0,6.3);cx.fill()}
+@@ -866,10 +874,10 @@
+   }
+   if(!reduce&&k!=="off")raf=requestAnimationFrame(frame);
+ }
+-function startFx(){cancelAnimationFrame(raf);size();seed();shoot=null;meteors=[];cx.clearRect(0,0,W,Hh);if(theme.fx!=="off")raf=requestAnimationFrame(frame)}
++function startFx(){cancelAnimationFrame(raf);size();seed();shoot=null;meteors=[];cx.clearRect(0,0,W,Hh);if(fxk()!=="off")raf=requestAnimationFrame(frame)}
+ addEventListener("resize",()=>{clearTimeout(window._rs);window._rs=setTimeout(startFx,150)});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){cancelAnimationFrame(raf);clearInterval(tickT)}else{startFx();startTick()}});
+-addEventListener("pointermove",e=>{if(theme.fx==="net")touch={x:e.clientX,y:e.clientY}},{passive:true});
++addEventListener("pointermove",e=>{if(fxk()==="net")touch={x:e.clientX,y:e.clientY}},{passive:true});
+ addEventListener("pointerup",()=>{touch=null},{passive:true});
+ 
+ /* ---------- расписание ---------- */
+@@ -1542,14 +1550,29 @@
+ }
+ function chatOpen(){
+   if(notifState()==="new")try{bridge.chatNotify(true)}catch(e){}
+-  CH.open=true;CH.act=Date.now();CHV.classList.add("on");fxHold(1e9);
++  CH.open=true;CH.act=Date.now();CHV.classList.add("on");chatWallApply();
+   $("chmic").hidden=!hasBridge("voiceStart");$("chatt").hidden=!hasBridge("pickMedia");
+   chatRender("bottom");pendRender();chatTopBars();chatGrow();chatPoll();
+ }
+-function chatClose(){CH.open=false;CHV.classList.remove("on");clearTimeout(CH.timer);fxHoldT=0;chatMenu(false);chatPanel("");voiceAbort();CHT.blur();chatSeen();mvClose();vStop();if(tab===4)clubRender()}
++function chatClose(){CH.open=false;CHV.classList.remove("on");clearTimeout(CH.timer);fxHoldT=0;chatWallApply();chatMenu(false);chatPanel("");voiceAbort();CHT.blur();chatSeen();mvClose();vStop();if(tab===4)clubRender()}
+ function chatReply(m){CH.reply=m;const r=$("chr");if(!m){r.hidden=true;return}
+   r.hidden=false;r.innerHTML=`<div><b style="color:${nickCol(m.nick)}">↩ ${esc(m.mine?"Себе":m.nick)}</b><span>${esc((m.prev||m.text||"").slice(0,90))}</span></div><button class="cx" id="chrx" aria-label="Отменить ответ">✕</button>`;
+   $("chrx").onclick=()=>chatReply(null);CHT.focus()}
++/* ---------- обои беседы ---------- */
++function chatWallApply(){
++  chatIsOpen=CH.open;const on=chatWallOn();document.body.classList.toggle("chwall",on);
++  fxHoldT=0;if(CH.open&&!on)fxHold(1e9); // без обоев фон под беседой не нужен — экономим батарею
++  startFx();
++}
++function chatWallPick(){
++  const btns=()=>[["off","Без обоев"],...FX.filter(f=>f[0]!=="off")].map(([k,n])=>`<button class="fxb${k===chatWall?" on":""}" data-w="${k}">${n}</button>`).join("");
++  infoModal(`<h2>🎨 Обои беседы</h2><div class="wgrid" id="wgrid">${btns()}</div><div class="gmsg" style="margin-bottom:10px">Видно только тебе. Цвет берётся из темы приложения.</div>`);
++  fxHoldT=0;
++  $("wgrid").onclick=e=>{const b=e.target.closest("[data-w]");if(!b)return;chatWall=b.dataset.w;try{localStorage.setItem("chatwall8d",chatWall)}catch(x){}
++    $("wgrid").innerHTML=btns();document.body.classList.toggle("chwall",chatWallOn());fxHoldT=0;startFx()};
++  const cl=window._clubClose,w=$("cmw");window._clubClose=$("cmno").onclick=()=>{cl();chatWallApply()};w.onclick=e=>{if(e.target===w)window._clubClose()};
++}
++$("chwall").onclick=chatWallPick;
+ /* ---------- кто прочитал / участники ---------- */
+ const SEEN={};
+ function seenFetch(id){const c=SEEN[id];if(c&&Date.now()-c.at<8e3)return Promise.resolve(c.r);return api("chat/seen?id="+id).then(r=>{if(r.ok)SEEN[id]={at:Date.now(),r};return r})}
+--- a/Raspisanie8D/whatsnew.txt
++++ b/Raspisanie8D/whatsnew.txt
+@@ -1,2 +1,2 @@
+-• Смена дня и недели теперь мгновенная: ничего не тускнеет, не едет и не мигает
+-• Название дня стоит на месте, «вернуться к сегодня» появляется под ним
++• 🎨 Обои в беседе класса: нажми 🎨 в шапке беседы и выбери эффект — дождь, снег, созвездие, сияние и другие
++• Обои видишь только ты, цвет берётся из темы приложения
