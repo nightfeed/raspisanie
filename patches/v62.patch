@@ -1,0 +1,109 @@
+diff -rN -U1 a/Raspisanie8D/app/build.gradle.kts b/Raspisanie8D/app/build.gradle.kts
+--- a/Raspisanie8D/app/build.gradle.kts
++++ b/Raspisanie8D/app/build.gradle.kts
+@@ -12,4 +12,4 @@
+         targetSdk = 35
+-        versionCode = 53
+-        versionName = "6.1"
++        versionCode = 54
++        versionName = "6.2"
+     }
+diff -rN -U1 a/Raspisanie8D/app/src/main/assets/index.html b/Raspisanie8D/app/src/main/assets/index.html
+--- a/Raspisanie8D/app/src/main/assets/index.html
++++ b/Raspisanie8D/app/src/main/assets/index.html
+@@ -493,2 +493,4 @@
+ .chi textarea{border:0;background:transparent;padding:11px 6px;min-height:44px}
++@supports (field-sizing:content){.chi textarea{field-sizing:content}}
++.chl{contain:strict}
+ .chi .chb{width:42px}
+@@ -1273,5 +1275,12 @@
+   if(n===tab)return;const prev=tab;tab=n;fxHold(700);
+-  for(const b of tabBtns()){const on=+b.dataset.t===n;b.classList.toggle("on",on);on?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current")}
+-  placeInd(n); /* сначала капсула поехала (меряем уже после смены вкладки — в Material 3 активная шире) */
+-  requestAnimationFrame(()=>setTimeout(()=>{if(tab===n)showTab(n,prev)},0)); /* …а страница строится уже следующим кадром */
++  const bs=tabBtns(),m3=document.documentElement.dataset.st==="material"&&!reduce;
++  const ics=m3?bs.map(b=>b.querySelector(".ic")):null,was=m3?ics.map(e=>e.getBoundingClientRect().left):null;
++  for(const b of bs){const on=+b.dataset.t===n;b.classList.toggle("on",on);on?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current")}
++  if(m3){ /* Material 3: активная вкладка шире — иконки плавно доезжают на новые места (FLIP), а не прыгают */
++    const now=ics.map(e=>e.getBoundingClientRect().left);
++    ics.forEach((e,k)=>{const d=was[k]-now[k];e.style.transition="none";e.style.transform=Math.abs(d)>.5?`translate3d(${d}px,0,0)`:""});
++  }
++  placeInd(n,"css"); /* капсула едет CSS-переходом: его рисует видеокарта, и он не тормозит, даже пока строится страница */
++  if(m3){void TB.offsetWidth;ics.forEach(e=>{if(e.style.transform){e.style.transition="transform .34s cubic-bezier(.2,.9,.25,1.05)";e.style.transform=""}})}
++  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(tab===n)showTab(n,prev)})); /* …а страница строится через кадр — анимация панели уже на видеокарте и не дёргается */
+ }
+@@ -1582,3 +1591,3 @@
+   CHM.insertAdjacentHTML("beforeend",h);chRendered=CH.msgs.length;
+-  if(list.some(m=>m.mine))chBottom(false);else if(atBottom)chBottom(true);else $("chnew").hidden=false;
++  if(list.some(m=>m.mine)||atBottom)chBottom(true);else $("chnew").hidden=false;
+ }
+@@ -1589,3 +1598,6 @@
+ }
+-const chBottom=smooth=>{const top=CHL.scrollHeight;if(smooth&&!reduce)CHL.scrollTo({top,behavior:"smooth"});else CHL.scrollTop=top};
++/* вниз — одним способом: плавно (кроме самого открытия беседы); пока едем, ничто не дёргает прокрутку рывком */
++let chAuto=0;
++const chBottom=smooth=>{chStick=true;const top=CHL.scrollHeight-CHL.clientHeight;if(CHL.scrollTop>=top-1)return;
++  if(smooth!==false&&!reduce&&Date.now()-(CH.openAt||0)>700){chAuto=Date.now();CHL.scrollTo({top,behavior:"smooth"})}else CHL.scrollTop=top};
+ function chatMerge(r,mode){
+@@ -1632,5 +1644,5 @@
+   if(notifState()==="new")try{bridge.chatNotify(true)}catch(e){}
+-  CH.open=true;CH.act=Date.now();CHV.classList.add("on");chatWallApply();
++  CH.open=true;CH.openAt=Date.now();CH.act=Date.now();CHV.classList.add("on");chatWallApply();
+   $("chmic").hidden=!hasBridge("voiceStart");$("chatt").hidden=!hasBridge("pickMedia");
+-  chatRender("bottom");pendRender();chatTopBars();chatGrow();chatPoll();
++  chGrowT=null;chatRender("bottom");pendRender();chatTopBars();chatGrow();chatPoll();
+ }
+@@ -1747,3 +1759,9 @@
+ }
+-function chatGrow(){CHT.style.height="auto";CHT.style.height=Math.min(120,CHT.scrollHeight)+"px";const t=!!CHT.value.trim(),cv=hasBridge("voiceStart");$("chmic").hidden=t||!cv;$("chsend").hidden=!t&&cv;$("chsend").classList.toggle("on",t)}
++const FSZ=window.CSS&&CSS.supports("field-sizing","content");let chGrowT=null,chLines=1;
++function chatGrow(){
++  if(!FSZ){ /* старый WebView: меряем высоту, только когда могла поменяться строка */
++    const v=CHT.value,ln=(v.match(/\n/g)||[]).length+1+Math.floor(v.length/34);
++    if(ln!==chLines||!v||CHT.scrollHeight>CHT.clientHeight+1){chLines=ln;CHT.style.height="auto";CHT.style.height=Math.min(120,CHT.scrollHeight)+"px"}}
++  const t=!!CHT.value.trim();if(t===chGrowT)return;chGrowT=t; /* кнопки трогаем, только когда текст появился или пропал */
++  const cv=hasBridge("voiceStart");$("chmic").hidden=t||!cv;$("chsend").hidden=!t&&cv;$("chsend").classList.toggle("on",t)}
+ 
+@@ -1872,3 +1890,3 @@
+ let typAt=0;
+-CHT.addEventListener("input",()=>{chatGrow();if(CHT.value.trim()&&Date.now()-typAt>4000&&CH.open&&!(CH.mute>Date.now())){typAt=Date.now();api("chat/typing",{})}});
++CHT.addEventListener("input",()=>{fxHold(700);chatGrow();if(CHT.value.trim()&&Date.now()-typAt>4000&&CH.open&&!(CH.mute>Date.now())){typAt=Date.now();api("chat/typing",{})}});
+ CHT.addEventListener("focus",()=>{if(CH.panel)chatPanel("")});
+@@ -1901,6 +1919,7 @@
+ /* картинки и шрифты догружаются и меняют высоту — если ты внизу, остаёмся внизу */
+-let chStick=true;CHL.addEventListener("scroll",()=>{chStick=CHL.scrollHeight-CHL.scrollTop-CHL.clientHeight<90},{passive:true});
++let chStick=true;CHL.addEventListener("scroll",()=>{if(Date.now()-chAuto<900)return;chStick=CHL.scrollHeight-CHL.scrollTop-CHL.clientHeight<90},{passive:true});
++["touchstart","wheel"].forEach(ev=>CHL.addEventListener(ev,()=>{chAuto=0},{passive:true})); /* палец на ленте — автопрокрутка не мешает */
+ /* листаешь беседу — фон-обои замирает, вся мощность на прокрутку (раньше пауза была только для главной страницы) */
+ CHL.addEventListener("scroll",()=>{scrolling=true;clearTimeout(scrollT);scrollT=setTimeout(()=>scrolling=false,220)},{passive:true});
+-if(window.ResizeObserver)new ResizeObserver(()=>{if(CH.open&&chStick)CHL.scrollTop=CHL.scrollHeight}).observe($("chl").firstElementChild);
++if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(CH.open&&chStick)chBottom(true)});ro.observe($("chl").firstElementChild);ro.observe(CHL)} /* выросла лента (картинка догрузилась) или открылась клавиатура — плавно держим низ */
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){voiceAbort();vStop();return}if(CH.open){CH.act=Date.now();chatPoll()}else if(tab===4)clubLoad(true)});
+@@ -2198,2 +2217,3 @@
+ function spDraw(){
++  if(IND.style.transition){IND.style.transition="";IND.style.transformOrigin=""} /* за пальцем снова едет пружина */
+   IND.style.width=SP.w.toFixed(2)+"px";IND.style.height=SP.h.toFixed(2)+"px";
+@@ -2220,2 +2240,15 @@
+   const g=tabGeo(i,false);if(!g)return;
++  if(anim==="css"&&SP.w&&!reduce){ /* нажатие: CSS-переход (FLIP) вместо пружины на JS */
++    cancelAnimationFrame(spRaf);spRaf=0;
++    const sx=SP.w/g.w,sy=SP.h/g.h;
++    IND.style.transition="none";IND.style.transformOrigin="0 0";
++    IND.style.width=g.w+"px";IND.style.height=g.h+"px";
++    IND.style.transform=`translate3d(${SP.x}px,${SP.y}px,0) scale(${sx},${sy})`;
++    void IND.offsetWidth;
++    IND.style.transition="transform .36s cubic-bezier(.2,.9,.25,1.04),background .3s,box-shadow .3s";
++    IND.style.transform=`translate3d(${g.x}px,${g.y}px,0)`;
++    Object.assign(SP,{x:g.x,y:g.y,w:g.w,h:g.h,s:1,vx:0,vy:0,vw:0,vh:0,vs:0});Object.assign(TG,{x:g.x,y:g.y,w:g.w,h:g.h,s:1});
++    if(Math.abs(lgW-g.w)>1){lgW=g.w;lgMap(g.w,g.h)}
++    return;
++  }
+   spK=330;spD=26; /* мягкий переезд с лёгкой пружинкой */
+diff -rN -U1 a/Raspisanie8D/whatsnew.txt b/Raspisanie8D/whatsnew.txt
+--- a/Raspisanie8D/whatsnew.txt
++++ b/Raspisanie8D/whatsnew.txt
+@@ -1 +1,4 @@
++• 📱 Нижняя панель без лагов: анимация вкладок теперь идёт на видеокарте и не тормозит, пока открывается страница
++• ⌨️ В беседе не лагает, когда печатаешь
++• ⬇️ Прокрутка вниз в беседе всегда плавная
+ • 🌌 Обои в беседе больше не лагают: пока листаешь, фон замирает, а рисуется он легче
