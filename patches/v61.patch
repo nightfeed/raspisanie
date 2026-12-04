@@ -1,0 +1,36 @@
+diff -rN -U1 a/Raspisanie8D/app/build.gradle.kts b/Raspisanie8D/app/build.gradle.kts
+--- a/Raspisanie8D/app/build.gradle.kts
++++ b/Raspisanie8D/app/build.gradle.kts
+@@ -12,4 +12,4 @@
+         targetSdk = 35
+-        versionCode = 52
+-        versionName = "6.0"
++        versionCode = 53
++        versionName = "6.1"
+     }
+diff -rN -U1 a/Raspisanie8D/app/src/main/assets/index.html b/Raspisanie8D/app/src/main/assets/index.html
+--- a/Raspisanie8D/app/src/main/assets/index.html
++++ b/Raspisanie8D/app/src/main/assets/index.html
+@@ -813,3 +813,3 @@
+ const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+-function size(){const k=fxk();dpr=k==="aurora"||k==="lava"?.4:Math.min(devicePixelRatio||1,1.25); /* размытые пятна в низком разрешении выглядят так же, а рисуются в ~10 раз легче */W=innerWidth;Hh=innerHeight;cv.width=W*dpr;cv.height=Hh*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
++function size(){const k=fxk();dpr=k==="aurora"||k==="lava"?.4:Math.min(devicePixelRatio||1,chatWallOn()?1:1.25); /* размытые пятна в низком разрешении выглядят так же, а рисуются в ~10 раз легче */W=innerWidth;Hh=innerHeight;cv.width=W*dpr;cv.height=Hh*dpr;cv.style.height=Hh+"px";cx.setTransform(dpr,0,0,dpr,0,0)} /* высота в пикселях: клавиатура не сплющивает фон */
+ const R=(a,b)=>a+Math.random()*(b-a);
+@@ -945,3 +945,4 @@
+ function startFx(){cancelAnimationFrame(raf);cv.style.display=fxk()==="off"?"none":""; /* без эффекта холст убираем совсем — иначе вся страница уходит в отдельный огромный слой и тормозит */size();seed();shoot=null;meteors=[];cx.clearRect(0,0,W,Hh);if(fxk()!=="off")raf=requestAnimationFrame(frame)}
+-addEventListener("resize",()=>{clearTimeout(window._rs);window._rs=setTimeout(startFx,150)});
++let fxW=innerWidth;
++addEventListener("resize",()=>{clearTimeout(window._rs);window._rs=setTimeout(()=>{if(innerWidth===fxW&&W)return;fxW=innerWidth;startFx()},150)}); /* клавиатура меняет только высоту — холст просто растягивается, частицы не сбрасываем */
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){cancelAnimationFrame(raf);clearInterval(tickT)}else{startFx();startTick()}});
+@@ -1901,2 +1902,4 @@
+ let chStick=true;CHL.addEventListener("scroll",()=>{chStick=CHL.scrollHeight-CHL.scrollTop-CHL.clientHeight<90},{passive:true});
++/* листаешь беседу — фон-обои замирает, вся мощность на прокрутку (раньше пауза была только для главной страницы) */
++CHL.addEventListener("scroll",()=>{scrolling=true;clearTimeout(scrollT);scrollT=setTimeout(()=>scrolling=false,220)},{passive:true});
+ if(window.ResizeObserver)new ResizeObserver(()=>{if(CH.open&&chStick)CHL.scrollTop=CHL.scrollHeight}).observe($("chl").firstElementChild);
+diff -rN -U1 a/Raspisanie8D/whatsnew.txt b/Raspisanie8D/whatsnew.txt
+--- a/Raspisanie8D/whatsnew.txt
++++ b/Raspisanie8D/whatsnew.txt
+@@ -1 +1,3 @@
++• 🌌 Обои в беседе больше не лагают: пока листаешь, фон замирает, а рисуется он легче
++• ⌨️ Клавиатура больше не сбрасывает и не сплющивает фон
+ • 🏷 Свои роли: владелец создаёт любые роли (название, эмодзи, цвет), владелец и админы выдают их — плашка видна у ника в беседе
