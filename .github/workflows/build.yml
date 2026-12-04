@@ -21,6 +21,14 @@ jobs:
       - name: Распаковать проект
         run: unzip -o Raspisanie8D.zip
 
+      # Мелкие правки поверх zip (patches/*.patch). Если в zip они уже есть — патч просто пропускается.
+      - name: Применить патчи
+        run: |
+          for p in patches/*.patch; do
+            [ -f "$p" ] || continue
+            if patch -p1 --forward --dry-run -s < "$p" >/dev/null 2>&1; then patch -p1 --forward < "$p"; echo "применён $p"; else echo "пропущен $p (уже в zip)"; fi
+          done
+
       # Адрес сервера регистрации и имя бота — из Settings → Secrets and variables → Actions → Variables.
       # Если переменных нет, регистрация в приложении выключена.
       - name: Настройки регистрации
