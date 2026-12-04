@@ -1,0 +1,453 @@
+diff -rN -U0 a/Raspisanie8D/bot/worker.js b/Raspisanie8D/bot/worker.js
+--- a/Raspisanie8D/bot/worker.js
++++ b/Raspisanie8D/bot/worker.js
+@@ -49 +49,22 @@
+-  return d.adm ? "admin" : d.mod ? "mod" : "";
++  return devRole(env, d);
++}
++// роль по записи устройства: владелец (ADMIN_ID) > совладелец (выдаёт владелец) > админ > модер
++const devRole = (env, d) => (isAdminDev(env, d) ? "owner" : d.coown ? "coowner" : d.adm ? "admin" : d.mod ? "mod" : "");
++const RANK = { owner: 4, coowner: 3, admin: 2, mod: 1 };
++async function setCoown(env, hwid, on) {
++  const d = await getDev(env, hwid);
++  if (!d) return null;
++  const was = !!d.coown;
++  memberCache.at = 0;
++  if (on) { d.coown = true; delete d.adm; delete d.mod; } else delete d.coown;
++  await putDev(env, hwid, d);
++  if (on) { const mp = await modsMap(env); if (mp[hwid]) { delete mp[hwid]; await env.DB.put("cfg:mods", JSON.stringify(mp)); } }
++  if (was !== !!on && d.tgUser && d.tgUser.id) {
++    await tg(env, "sendMessage", {
++      chat_id: d.tgUser.id,
++      text: on
++        ? "💎 Тебя сделали совладельцем в «Расписании уроков» (8 «Д»).\n\nТеперь ты можешь почти всё, что владелец: назначать админов и модеров, создавать роли, закреплять, банить. Трогать владельца нельзя."
++        : "💎 Совладельца в «Расписании уроков» сняли.",
++    });
++  }
++  return d;
+@@ -51,2 +71,0 @@
+-// владелец (ADMIN_ID) > админ (выдаёт владелец) > модер (выдают владелец и админы)
+-const RANK = { owner: 3, admin: 2, mod: 1 };
+@@ -59 +78 @@
+-  if (on) { d.adm = true; delete d.mod; } else delete d.adm;
++  if (on) { d.adm = true; delete d.mod; delete d.coown; } else delete d.adm;
+@@ -503,0 +523 @@
++    db.prepare("UPDATE people SET ava=NULL, banner=NULL WHERE hwid=?").bind(hwid),
+@@ -524 +544,2 @@
+-  return !!((await db.prepare("SELECT 1 FROM msgs WHERE media LIKE ?").bind(`%"${id}"%`).first()) || (await db.prepare("SELECT 1 FROM hw WHERE media LIKE ?").bind(`%"${id}"%`).first()));
++  return !!((await db.prepare("SELECT 1 FROM msgs WHERE media LIKE ?").bind(`%"${id}"%`).first()) || (await db.prepare("SELECT 1 FROM hw WHERE media LIKE ?").bind(`%"${id}"%`).first())
++    || (await db.prepare("SELECT 1 FROM people WHERE ava=? OR banner=?").bind(id, id).first()) || (await db.prepare("SELECT 1 FROM sched WHERE media LIKE ?").bind(`%"${id}"%`).first()));
+@@ -567 +588 @@
+-        role: isAdminDev(env, d) ? "owner" : d.status === "approved" && d.adm ? "admin" : d.status === "approved" && d.mod ? "mod" : "",
++        role: d.status === "approved" || isAdminDev(env, d) ? devRole(env, d) : "",
+@@ -650 +671 @@
+-      return json({ ok: false, error: "Это " + ({ owner: "владелец 👑", admin: "тоже админ ⭐" }[await roleC(String(b.hwid).toUpperCase())] || "старший") + " — его трогать нельзя" });
++      return json({ ok: false, error: "Это " + ({ owner: "владелец 👑", coowner: "совладелец 💎", admin: "тоже админ ⭐" }[await roleC(String(b.hwid).toUpperCase())] || "старший") + " — его трогать нельзя" });
+@@ -652 +673,2 @@
+-    if ((b.act === "adm" || b.act === "unadm") && myRank < 3) return json({ ok: false, error: "Админов назначает только владелец 👑" });
++    if ((b.act === "adm" || b.act === "unadm") && myRank < 3) return json({ ok: false, error: "Админов назначают владелец и совладельцы" });
++    if ((b.act === "coown" || b.act === "uncoown") && myRank < 4) return json({ ok: false, error: "Совладельцев назначает только владелец 👑" });
+@@ -678,0 +701,7 @@
++      case "coown": case "uncoown": {
++        const on = b.act === "coown";
++        if (on && d.status !== "approved") return json({ ok: false, error: "Сначала одобри этот телефон" });
++        if (isAdminDev(env, d)) return json({ ok: false, error: "Это владелец 👑" });
++        await setCoown(env, h, on);
++        return json({ ok: true, info: on ? `💎 ${d.nick} теперь совладелец` : `Совладельца у ${d.nick} сняли` });
++      }
+@@ -682 +711 @@
+-        if (on && (isAdminDev(env, d) || d.adm)) return json({ ok: false, error: "У него звание выше модера" });
++        if (on && (isAdminDev(env, d) || d.adm || d.coown)) return json({ ok: false, error: "У него звание выше модера" });
+@@ -717 +746 @@
+-    if (myRank < 3) for (const h of new Set([...polls.map((p) => p.author), ...events.map((e) => e.author), ...msgs.map((m) => m.hwid), ...hwRows.map((x) => x.hwid)])) lk[h] = h !== me && rankOf(await roleC(h)) >= myRank;
++    if (myRank < 4) for (const h of new Set([...polls.map((p) => p.author), ...events.map((e) => e.author), ...msgs.map((m) => m.hwid), ...hwRows.map((x) => x.hwid)])) lk[h] = h !== me && rankOf(await roleC(h)) >= myRank;
+@@ -731 +760 @@
+-    if (myRank < 3) {
++    if (myRank < 4) {
+@@ -766 +795 @@
+-    if (myRank < 3 && (await pinMode(env)) === "owner") return json({ ok: false, error: "🔒 Закреп и объявления сейчас может делать только владелец" }, 403);
++    if (myRank < 4 && (await pinMode(env)) === "owner") return json({ ok: false, error: "🔒 Закреп и объявления сейчас может делать только владелец" }, 403);
+@@ -785 +814 @@
+-    if (myRank < 3) await pinNotify(env, who, me, !text ? "открепил закреп" : b.tg ? `разослал объявление в Telegram (${sent} чел.)` : "поставил закреп в беседе", text);
++    if (myRank < 4) await pinNotify(env, who, me, !text ? "открепил закреп" : b.tg ? `разослал объявление в Telegram (${sent} чел.)` : "поставил закреп в беседе", text);
+@@ -816 +845,2 @@
+-    const old = ((await db.prepare("SELECT id FROM media WHERE created<? OR (done=0 AND created<?)").bind(now - days * 86400e3, now - 3600e3).all()).results || []).map((x) => x.id);
++    // аватарки, баннеры и отложенные не трогаем
++    const old = ((await db.prepare("SELECT id FROM media WHERE (created<? OR (done=0 AND created<?)) AND id NOT IN (SELECT ava FROM people WHERE ava IS NOT NULL) AND id NOT IN (SELECT banner FROM people WHERE banner IS NOT NULL)").bind(now - days * 86400e3, now - 3600e3).all()).results || []).map((x) => x.id);
+@@ -908,0 +939,10 @@
++  // v6.6: юзернеймы, аватарки, баннер, тема профиля, отложенные сообщения
++  for (const c of ["uname TEXT", "ava TEXT", "banner TEXT", "ptheme TEXT"]) {
++    try { await env.CLUB.prepare("ALTER TABLE people ADD COLUMN " + c).run(); } catch (e) { /* уже есть */ }
++  }
++  await env.CLUB.batch([
++    env.CLUB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS i_people_uname ON people(uname)"),
++    env.CLUB.prepare("CREATE TABLE IF NOT EXISTS sched(id INTEGER PRIMARY KEY AUTOINCREMENT, hwid TEXT, text TEXT, media TEXT, reply INT, due INT, created INT)"),
++    env.CLUB.prepare("CREATE INDEX IF NOT EXISTS i_sched_due ON sched(due)"),
++  ]);
++  await ensureUnames(env);
+@@ -911,0 +952,59 @@
++// ---- юзернеймы: @user_1, @user_2… по умолчанию, свой — латиница, цифры и _ ----
++const UNAME_RE = /^[a-z][a-z0-9_]{2,19}$/;
++async function ensureUnames(env) {
++  const db = env.CLUB;
++  const none = (await db.prepare("SELECT hwid FROM people WHERE uname IS NULL OR uname='' ORDER BY rowid").all()).results || [];
++  if (!none.length) return;
++  const used = new Set(((await db.prepare("SELECT uname FROM people WHERE uname LIKE 'user\\_%' ESCAPE '\\'").all()).results || []).map((x) => x.uname));
++  let n = 0;
++  for (const u of used) { const m = /^user_(\d+)$/.exec(u); if (m) n = Math.max(n, +m[1]); }
++  for (const r of none) {
++    let u;
++    do u = "user_" + ++n; while (used.has(u));
++    used.add(u);
++    try { await db.prepare("UPDATE people SET uname=? WHERE hwid=? AND (uname IS NULL OR uname='')").bind(u, r.hwid).run(); } catch (e) { /* занят — возьмём в следующий раз */ }
++  }
++}
++function unameCheck(raw) {
++  const u = String(raw ?? "").trim().replace(/^@/, "").toLowerCase();
++  if (u.length < 3) return { error: "Юзернейм — минимум 3 символа" };
++  if (u.length > 20) return { error: "Юзернейм — максимум 20 символов" };
++  if (!UNAME_RE.test(u)) return { error: "Только латиница, цифры и _ (начинается с буквы)" };
++  if (/^user_\d+$/.test(u)) return { error: "Такие (user_ + число) раздаются автоматически" };
++  if (/admin|moder|owner|bot$|^bot|support|kto_?ya|klass/.test(u)) return { error: "Такой юзернейм занят для системы" };
++  return { u };
++}
++// @юзернейм, ник или pid → hwid
++async function findPerson(env, q) {
++  const db = env.CLUB, s = String(q || "").trim();
++  if (!s) return null;
++  const u = s.replace(/^@/, "").toLowerCase();
++  let r = await db.prepare("SELECT hwid,nick,uname,pid FROM people WHERE uname=? OR pid=?").bind(u, s).first();
++  if (!r && !s.startsWith("@")) { const h = await findNick(env, s); if (h) r = await db.prepare("SELECT hwid,nick,uname,pid FROM people WHERE hwid=?").bind(h).first(); }
++  return r || null;
++}
++let ORIGIN = "";
++// отложенные сообщения: отправляем те, чьё время пришло (из беседы, ленты и крона)
++async function flushSched(env, ctx, max = 2) {
++  const db = env.CLUB, now = Date.now();
++  const due = (await db.prepare("SELECT * FROM sched WHERE due<=? ORDER BY due LIMIT ?").bind(now, max).all()).results || [];
++  for (const s of due) {
++    const del = await db.prepare("DELETE FROM sched WHERE id=?").bind(s.id).run();
++    if (!del.meta || !del.meta.changes) continue; // уже отправил другой запрос
++    const d = await getDev(env, s.hwid);
++    if (!d || d.status !== "approved" || (await muteOf(env, s.hwid))) continue;
++    let reply = s.reply || null;
++    if (reply && !(await db.prepare("SELECT 1 FROM msgs WHERE id=? AND hidden=0").bind(reply).first())) reply = null;
++    const r = await db.prepare("INSERT INTO msgs(hwid,nick,text,media,reply,at) VALUES(?,?,?,?,?,?)").bind(s.hwid, d.nick, s.text || "", s.media, reply, Date.now()).run();
++    let md = null;
++    try { md = s.media ? JSON.parse(s.media) : null; } catch (e) { /* пусто */ }
++    const shown = s.text || (md && KIND_RU[md.k]) || "📎";
++    const job = chatPush(env, s.hwid, d.nick, shown, reply, r.meta.last_row_id)
++      .catch(() => ({ sent: new Set(), used: 0 }))
++      .then((p) => chatTg(env, s.hwid, d.nick, shown, reply, p.sent, Math.floor(45 / max) - p.used))
++      .catch(() => {});
++    if (ctx && ctx.waitUntil) ctx.waitUntil(job); else await job;
++  }
++  return due.length;
++}
++
+@@ -1000 +1099 @@
+-    db.prepare("SELECT pid,nick,bday,show_bday,points,ach,seen FROM people WHERE hwid=?").bind(h),
++    db.prepare("SELECT pid,nick,bday,show_bday,points,ach,seen,uname,ava,banner,ptheme FROM people WHERE hwid=?").bind(h),
+@@ -1011 +1110,2 @@
+-    self, pid: pe.pid || "", nick: d.nick, role: isAdminDev(env, d) ? "owner" : d.adm ? "admin" : d.mod ? "mod" : "", tag: tagOf(d, rl),
++    self, pid: pe.pid || "", nick: d.nick, role: devRole(env, d), tag: tagOf(d, rl),
++    uname: pe.uname || "", ava: pe.ava ? await mediaUrl(env, ORIGIN, pe.ava) : "", banner: pe.banner ? await mediaUrl(env, ORIGIN, pe.banner) : "", ptheme: pe.ptheme || "",
+@@ -1029 +1129 @@
+-const cardSnap = (c) => ({ pid: c.pid, nick: c.nick, role: c.role, tag: c.tag, layout: c.layout, bio: c.layout.includes("bio") ? c.bio : "", msgs: c.msgs, reacts: c.reacts, thanks: c.thanks, points: c.points, ach: c.layout.includes("ach") ? c.ach : [], since: c.layout.includes("info") ? c.since : 0, bday: c.layout.includes("info") ? c.bday : "" });
++const cardSnap = (c) => ({ pid: c.pid, nick: c.nick, uname: c.uname, ava: c.ava, banner: c.banner, ptheme: c.ptheme, role: c.role, tag: c.tag, layout: c.layout, bio: c.layout.includes("bio") ? c.bio : "", msgs: c.msgs, reacts: c.reacts, thanks: c.thanks, points: c.points, ach: c.layout.includes("ach") ? c.ach : [], since: c.layout.includes("info") ? c.since : 0, bday: c.layout.includes("info") ? c.bday : "" });
+@@ -1030,0 +1131 @@
++const PTHEMES = ["snow", "stars", "hearts", "sakura", "bubbles", "confetti", "aurora", "fire", "matrix"];
+@@ -1034 +1135 @@
+-const canPinBy = (mode, rank) => rank >= 3 || (mode === "admins" && rank >= 2) || mode === "all";
++const canPinBy = (mode, rank) => rank >= 4 || (mode === "admins" && rank >= 2) || mode === "all";
+@@ -1048 +1149 @@
+-      R[h] = !d || d.status !== "approved" ? "x" : isAdminDev(env, d) ? "owner" : d.adm ? "admin" : d.mod ? "mod" : "";
++      R[h] = !d || d.status !== "approved" ? "x" : devRole(env, d);
+@@ -1159,0 +1261 @@
++  ORIGIN = url.origin;
+@@ -1167 +1269,2 @@
+-  const isAdmin = isOwner || (!!dev.adm && dev.status === "approved");
++  const myRole = devRole(env, dev);
++  const isAdmin = isOwner || myRole === "coowner" || myRole === "admin";
+@@ -1169 +1271,0 @@
+-  const myRole = isOwner ? "owner" : isAdmin ? "admin" : isMod ? "mod" : "";
+@@ -1178,0 +1281 @@
++    if (!me) await ensureUnames(env);
+@@ -1188,0 +1292,130 @@
++  // ---- команды бота в беседе: /help /list /user /ban /mute /del /pin … (как в Telegram) ----
++  const RNAME = { owner: "👑 владелец", coowner: "💎 совладелец", admin: "⭐ админ", mod: "🛡 модер" };
++  const ROLE_ARG = { mod: "mod", moder: "mod", moderator: "mod", "модер": "mod", "модератор": "mod", admin: "admin", "админ": "admin", coowner: "coowner", "co-owner": "coowner", co_owner: "coowner", "совладелец": "coowner", "со-владелец": "coowner", "соовладелец": "coowner", owner: "owner", "владелец": "owner", none: "", user: "", "снять": "", "убрать": "", "-": "", "0": "" };
++  const who = (p) => `${p.nick}${p.uname ? " (@" + p.uname + ")" : ""}`;
++  const parseMins = (s) => {
++    const m = /^(\d{1,5})\s*(m|min|м|мин|h|ч|час|d|д|дн|w|н)?$/i.exec(String(s || ""));
++    if (!m) return 0;
++    const k = { m: 1, min: 1, "м": 1, "мин": 1, h: 60, "ч": 60, "час": 60, d: 1440, "д": 1440, "дн": 1440, w: 10080, "н": 10080 }[(m[2] || "m").toLowerCase()] || 1;
++    return Math.min(525600 * 10, +m[1] * k);
++  };
++  const minsRu = (mins) => (mins >= 525600 * 5 ? "навсегда" : "на " + (mins >= 1440 ? Math.round(mins / 1440) + " дн." : mins >= 60 ? Math.round(mins / 60) + " ч." : mins + " мин."));
++  const HELP = "🤖 Команды бота\n\n" +
++    "Для всех:\n/help — этот список\n/list — участники беседы\n/staff — кто владелец, админы и модеры\n/user @юзер — карточка человека (или ответом на сообщение)\n/me — моя карточка\n/roll 100 — случайное число\n/coin — орёл или решка\n\n" +
++    "Модерам и выше:\n/mute @юзер 30m причина — мут (m/h/d или «навсегда»)\n/unmute @юзер\n/del — ответом на сообщение, удалит его\n\n" +
++    "Админам и выше:\n/ban @юзер причина · /unban @юзер\n/pin — ответом на сообщение · /unpin\n/user @юзер mod — выдать модерку\n\n" +
++    "Совладельцам и владельцу:\n/user @юзер admin — сделать админом\n/user @юзер none — снять звание\n\nТолько владельцу:\n/user @юзер coowner — сделать совладельцем\n\nСвой юзернейм ставится во вкладке «Профиль».";
++  const botCmd = async (text, reply) => {
++    const m = /^\/([a-zA-Z_]{1,20})(?:@\S+)?(?:\s+([\s\S]*))?$/.exec(text);
++    if (!m) return null;
++    const cmd = m[1].toLowerCase(), args = (m[2] || "").trim().split(/\s+/).filter(Boolean);
++    const replyRow = reply ? await db.prepare("SELECT id,hwid,nick,text,media FROM msgs WHERE id=? AND hidden=0").bind(reply).first() : null;
++    // кому: @юзер / ник первым словом, иначе автор сообщения, на которое ответили
++    const target = async (need = true) => {
++      if (args[0] && /^@/.test(args[0])) {
++        const p = await findPerson(env, args.shift());
++        return p || { err: "Не нашёл такого юзернейма. /list — все участники" };
++      }
++      if (replyRow && replyRow.hwid !== BOT) return (await db.prepare("SELECT hwid,nick,uname,pid FROM people WHERE hwid=?").bind(replyRow.hwid).first()) || { err: "Не нашёл автора" };
++      return need ? { err: "Укажи @юзернейм или ответь на сообщение человека" } : null;
++    };
++    const guard = async (t, minRank) => {
++      if (myRank < minRank) return "🔒 Эта команда — для " + (minRank >= 4 ? "владельца" : minRank >= 3 ? "совладельцев и владельца" : minRank >= 2 ? "админов и выше" : "модеров и выше");
++      if (t.hwid === hwid) return "Себя так нельзя 🙂";
++      const r = await roleOf(env, t.hwid);
++      if (!isOwner && rankOf(r) >= myRank) return `${t.nick} — ${RNAME[r] || "старше"}, его трогать нельзя`;
++      if (isAdminDev(env, await getDev(env, t.hwid))) return "Это владелец 👑";
++      return "";
++    };
++    switch (cmd) {
++      case "help": case "start": case "commands": return { text: HELP };
++      case "coin": return { text: Math.random() < 0.5 ? "🪙 Орёл" : "🪙 Решка" };
++      case "roll": case "dice": { const n = Math.max(2, Math.min(1e6, +args[0] || 6)); return { text: `🎲 ${dev.nick} выбрасывает ${1 + Math.floor(Math.random() * n)} (из ${n})` }; }
++      case "list": case "staff": case "admins": {
++        const rows = (await db.prepare("SELECT hwid,nick,uname FROM people WHERE seen>?").bind(now - 120 * 86400e3).all()).results || [];
++        const roles = await memberRoles(env, rows.map((r) => r.hwid));
++        let ls = rows.filter((r) => roles[r.hwid] !== "x").map((r) => ({ ...r, rk: rankOf(roles[r.hwid]), role: roles[r.hwid] }));
++        if (cmd !== "list") ls = ls.filter((r) => r.rk > 0);
++        ls.sort((a, b) => b.rk - a.rk || nickKey(a.nick).localeCompare(nickKey(b.nick), "ru"));
++        if (!ls.length) return { text: "Пока никого 🤷" };
++        const lines = ls.slice(0, 80).map((r) => `${r.rk ? RNAME[r.role].split(" ")[0] : "•"} ${r.nick}${r.uname ? " — @" + r.uname : ""}`);
++        return { text: (cmd === "list" ? `👥 Участники (${ls.length}):\n\n` : "🛡 Звания в беседе:\n\n") + lines.join("\n") + (ls.length > 80 ? `\n…и ещё ${ls.length - 80}` : "") };
++      }
++      case "me": case "user": case "whois": case "profile": case "role": {
++        const t = cmd === "me" ? { hwid } : await target(cmd === "role");
++        if (cmd !== "me" && !t) return { card: hwid };
++        if (t.err) return { text: t.err };
++        const want = args[0] ? args[0].toLowerCase() : null;
++        if (cmd === "me" || want === null) return { card: t.hwid };
++        if (!(want in ROLE_ARG)) return { text: "Не понял звание. Можно: mod, admin, coowner или none" };
++        const role = ROLE_ARG[want];
++        if (role === "owner") return { text: "👑 Владелец один — он задаётся в Cloudflare (ADMIN_ID). Могу сделать совладельцем: /user @юзер coowner" };
++        const need = role === "coowner" ? 4 : role === "admin" ? 3 : 2;
++        const g = await guard(t, role ? need : 2);
++        if (g) return { text: g };
++        const cur = await roleOf(env, t.hwid);
++        if (!role && cur && rankOf(cur) >= 3 && myRank < 4) return { text: "Снять совладельца может только владелец" };
++        if (!role && cur === "admin" && myRank < 3) return { text: "Снять админа могут совладельцы и владелец" };
++        const d = await getDev(env, t.hwid);
++        if (!d || d.status !== "approved") return { text: "Этот человек не в классе" };
++        if (cur === role) return { text: `${who(t)} и так ${RNAME[role] || "без звания"}` };
++        if (d.coown && role !== "coowner") await setCoown(env, t.hwid, false);
++        if (d.adm && role !== "admin") await setAdm(env, t.hwid, false);
++        if (d.mod && role !== "mod") await setMod(env, t.hwid, false);
++        if (role === "coowner") await setCoown(env, t.hwid, true);
++        if (role === "admin") await setAdm(env, t.hwid, true);
++        if (role === "mod") await setMod(env, t.hwid, true);
++        memberCache.at = 0;
++        return { text: role ? `✅ ${who(t)} теперь ${RNAME[role]}` : `✅ У ${who(t)} больше нет звания` };
++      }
++      case "ban": case "unban": {
++        const t = await target();
++        if (t.err) return { text: t.err };
++        const g = await guard(t, 2);
++        if (g) return { text: g };
++        const d = await getDev(env, t.hwid);
++        if (!d) return { text: "Нет такого человека" };
++        if (cmd === "ban") {
++          if (d.status === "banned") return { text: `${who(t)} уже заблокирован` };
++          await setStatus(env, t.hwid, "banned");
++          return { text: `⛔ ${who(t)} заблокирован${args.length ? "\nПричина: " + clean(args.join(" "), 80) : ""}` };
++        }
++        if (d.status !== "banned") return { text: `${who(t)} не в бане` };
++        await setStatus(env, t.hwid, "approved");
++        return { text: `♻️ ${who(t)} разбанен` };
++      }
++      case "mute": case "unmute": {
++        const t = await target();
++        if (t.err) return { text: t.err };
++        const g = await guard(t, 1);
++        if (g) return { text: g };
++        if (myRank === 1 && (await roleOf(env, t.hwid))) return { text: "Модер не может мутить тех, у кого есть звание" };
++        if (cmd === "unmute") {
++          await db.prepare("DELETE FROM mutes WHERE hwid=?").bind(t.hwid).run();
++          return { text: `🔊 ${who(t)} снова может писать` };
++        }
++        let mins = 60;
++        if (args[0] && /^(навсегда|forever|perm)$/i.test(args[0])) { mins = 525600 * 10; args.shift(); }
++        else if (args[0] && parseMins(args[0])) mins = parseMins(args.shift());
++        const reason = clean(args.join(" "), 80);
++        await db.prepare("INSERT INTO mutes(hwid,until,reason,by) VALUES(?,?,?,?) ON CONFLICT(hwid) DO UPDATE SET until=excluded.until, reason=excluded.reason, by=excluded.by").bind(t.hwid, now + mins * 60e3, reason, hwid).run();
++        return { text: `🔇 ${who(t)} в муте ${minsRu(mins)}${reason ? "\nПричина: " + reason : ""}` };
++      }
++      case "del": case "delete": {
++        if (!replyRow) return { text: "Ответь командой /del на сообщение, которое надо удалить" };
++        if (replyRow.hwid !== hwid && !(myRank > 0 && (replyRow.hwid === BOT || (await canTouch(replyRow.hwid))))) return { text: "🔒 Чужое сообщение удалить нельзя" };
++        await db.prepare("UPDATE msgs SET hidden=1 WHERE id=?").bind(replyRow.id).run();
++        return { del: true };
++      }
++      case "pin": case "unpin": {
++        if (!canPinBy(await pinMode(env), myRank)) return { text: "🔒 Закреплять сейчас нельзя" };
++        if (cmd === "unpin") { await cfgSet(env, "pin", null); if (myRank < 4) await pinNotify(env, dev.nick, hwid, "открепил закреп", ""); return { text: "📌 Закреп снят" }; }
++        if (!replyRow) return { text: "Ответь командой /pin на сообщение, которое надо закрепить" };
++        const t = clean(replyRow.text || preview(replyRow), 400);
++        await cfgSet(env, "pin", { text: t, at: now, by: dev.nick, from: replyRow.nick, msg: replyRow.id });
++        if (myRank < 4) await pinNotify(env, dev.nick, hwid, "закрепил сообщение " + replyRow.nick + " в беседе", t);
++        return { text: "📌 Закрепил" };
++      }
++      default: return { text: `Не знаю команду /${cmd} 🤔 Напиши /help — там все команды` };
++    }
++  };
+@@ -1190,0 +1424 @@
++    await flushSched(env, ctx, 1);
+@@ -1242,0 +1477 @@
++    await flushSched(env, ctx, 1);
+@@ -1265,0 +1501 @@
++      db.prepare("SELECT COUNT(*) n FROM sched WHERE hwid=?").bind(hwid),
+@@ -1272 +1508,2 @@
+-    const [rows, gone, mut, typ, rd, chg, pinRow] = (await db.batch(stm)).map((x) => x.results || []);
++    const [rows, gone, mut, typ, rd, chg, pinRow, schedRow] = (await db.batch(stm)).map((x) => x.results || []);
++    const schedN = (schedRow[0] || {}).n || 0;
+@@ -1289 +1526,11 @@
+-    const tags = await memberTags(env, [...new Set(rows.map((m) => m.hwid).filter((h) => h !== BOT))]);
++    const authors = [...new Set(rows.map((m) => m.hwid).filter((h) => h !== BOT))];
++    const tags = await memberTags(env, authors);
++    // pid и аватарки авторов (HWID наружу не отдаём)
++    const pp = {}, av = {};
++    for (let i = 0; i < authors.length; i += 90) {
++      const part = authors.slice(i, i + 90);
++      for (const p of (await db.prepare(`SELECT hwid,pid,ava FROM people WHERE hwid IN (${part.map(() => "?").join(",")})`).bind(...part).all()).results || []) {
++        pp[p.hwid] = p.pid;
++        if (p.ava) av[p.pid] = await mediaUrl(env, origin, p.ava);
++      }
++    }
+@@ -1295 +1542 @@
+-      out.push({ id: m.id, nick: m.nick, text: m.text, media: md, prev: preview(m), at: m.at, mine: m.hwid === hwid, bot: m.hwid === BOT || undefined, tag: tags[m.hwid] || undefined, reply: m.reply ? rm[m.reply] || null : null });
++      out.push({ id: m.id, pid: m.hwid === BOT ? "bot" : pp[m.hwid] || "", nick: m.nick, text: m.text, media: md, prev: preview(m), at: m.at, mine: m.hwid === hwid, bot: m.hwid === BOT || undefined, tag: tags[m.hwid] || undefined, reply: m.reply ? rm[m.reply] || null : null });
+@@ -1310,0 +1558,2 @@
++      av,
++      sched: schedN,
+@@ -1340 +1589 @@
+-    const rows = (await db.prepare("SELECT p.hwid, p.pid, p.nick, p.seen, r.at rat, n.chat_at FROM people p LEFT JOIN reads r ON r.hwid=p.hwid LEFT JOIN notif n ON n.hwid=p.hwid WHERE p.seen>?").bind(now - 120 * 86400e3).all()).results || [];
++    const rows = (await db.prepare("SELECT p.hwid, p.pid, p.nick, p.uname, p.ava, p.seen, r.at rat, n.chat_at FROM people p LEFT JOIN reads r ON r.hwid=p.hwid LEFT JOIN notif n ON n.hwid=p.hwid WHERE p.seen>?").bind(now - 120 * 86400e3).all()).results || [];
+@@ -1348 +1597 @@
+-      list.push({ pid: r.pid, nick: r.nick, role, tag: tags[r.hwid] || "", me: r.hwid === hwid, on: now - inChat < 30e3, last: Math.max(r.seen || 0, inChat), mute: myRank ? mu[r.hwid] || 0 : undefined, can: myRank ? r.hwid !== hwid && rankOf(role) < myRank : undefined });
++      list.push({ pid: r.pid, nick: r.nick, uname: r.uname || "", ava: r.ava ? await mediaUrl(env, url.origin, r.ava) : "", role, tag: tags[r.hwid] || "", me: r.hwid === hwid, on: now - inChat < 30e3, last: Math.max(r.seen || 0, inChat), mute: myRank ? mu[r.hwid] || 0 : undefined, can: myRank ? r.hwid !== hwid && rankOf(role) < myRank : undefined });
+@@ -1383,0 +1633,10 @@
++    // отложенное сообщение: уйдёт в беседу в указанное время
++    if (b.at) {
++      const due = Math.floor(+b.at || 0);
++      if (!(due > now + 20e3)) return json({ ok: false, error: "Время уже прошло — выбери попозже" });
++      if (due > now + 31 * 86400e3) return json({ ok: false, error: "Можно отложить максимум на месяц" });
++      if (((await db.prepare("SELECT COUNT(*) n FROM sched WHERE hwid=?").bind(hwid).first()) || {}).n >= 20) return json({ ok: false, error: "Уже 20 отложенных — хватит 🙂" });
++      if (media && media.id && (await db.prepare("SELECT 1 FROM sched WHERE media LIKE ?").bind(`%"${media.id}"%`).first())) return json({ ok: false, error: "Файл уже отложен" });
++      const r = await db.prepare("INSERT INTO sched(hwid,text,media,reply,due,created) VALUES(?,?,?,?,?,?)").bind(hwid, text, media ? JSON.stringify(media) : null, +b.reply || null, due, now).run();
++      return json({ ok: true, sched: r.meta.last_row_id, due });
++    }
+@@ -1392,0 +1652,13 @@
++    const botSay = async (o) => db.prepare("INSERT INTO msgs(hwid,nick,text,media,reply,at) VALUES(?,?,?,?,?,?)").bind(BOT, BOT_NICK, o.text || "", o.media ? JSON.stringify(o.media) : null, msgId, now + 1).run();
++    // команды бота (/help, /ban …): сама команда видна всем, как в Telegram, ответ — от бота
++    if (!media && text[0] === "/") {
++      const res = await botCmd(text, reply);
++      if (res) {
++        if (res.del) await db.prepare("UPDATE msgs SET hidden=1 WHERE id=?").bind(msgId).run();
++        else if (res.card) {
++          const c = await cardOf(env, res.card, "");
++          await botSay(c ? { media: { k: "card", c: cardSnap(c) } } : { text: "Не нашёл такого человека" });
++        } else await botSay({ text: res.text });
++        return json({ ok: true, id: msgId, cmd: true });
++      }
++    }
+@@ -1413,0 +1686,19 @@
++  // мои отложенные сообщения
++  if (path === "chat/sched") {
++    const rows = (await db.prepare("SELECT id,text,media,reply,due FROM sched WHERE hwid=? ORDER BY due").bind(hwid).all()).results || [];
++    return json({ ok: true, list: rows.map((r) => ({ id: r.id, text: preview(r), due: r.due, reply: r.reply || 0 })) });
++  }
++  if ((path === "chat/sched/del" || path === "chat/sched/now") && req.method === "POST") {
++    const row = await db.prepare("SELECT id,media FROM sched WHERE id=? AND hwid=?").bind(+b.id || 0, hwid).first();
++    if (!row) return json({ ok: false, error: "Уже отправлено или удалено" });
++    if (path === "chat/sched/now") {
++      await db.prepare("UPDATE sched SET due=0 WHERE id=?").bind(row.id).run();
++      await flushSched(env, ctx, 1);
++      return json({ ok: true });
++    }
++    await db.prepare("DELETE FROM sched WHERE id=?").bind(row.id).run();
++    const md = mediaOf(row);
++    if (md && md.id && !(await mediaUsed(db, md.id))) await mediaDelete(env, [md.id]);
++    return json({ ok: true });
++  }
++
+@@ -1418 +1709 @@
+-      if (myRank < 3) await pinNotify(env, dev.nick, hwid, "открепил закреп", "");
++      if (myRank < 4) await pinNotify(env, dev.nick, hwid, "открепил закреп", "");
+@@ -1426 +1717 @@
+-    if (myRank < 3) await pinNotify(env, dev.nick, hwid, "закрепил сообщение " + m.nick + " в беседе", t);
++    if (myRank < 4) await pinNotify(env, dev.nick, hwid, "закрепил сообщение " + m.nick + " в беседе", t);
+@@ -1672,0 +1964,33 @@
++  if (path === "me/uname" && req.method === "POST") {
++    const c = unameCheck(b.uname);
++    if (c.error) return json({ ok: false, error: c.error });
++    if (c.u === me.uname) return json({ ok: true, uname: c.u });
++    const taken = await db.prepare("SELECT hwid FROM people WHERE uname=?").bind(c.u).first();
++    if (taken && taken.hwid !== hwid) return json({ ok: false, error: "@" + c.u + " уже занят" });
++    const wait = (dev.unameAt || 0) + 5 * 60e3 - now;
++    if (wait > 0 && !isAdmin) return json({ ok: false, error: `Юзернейм можно менять раз в 5 минут, подожди ${Math.ceil(wait / 60e3)} мин.` });
++    try { await db.prepare("UPDATE people SET uname=? WHERE hwid=?").bind(c.u, hwid).run(); } catch (e) { return json({ ok: false, error: "@" + c.u + " уже занят" }); }
++    dev.unameAt = now;
++    await putDev(env, hwid, dev);
++    return json({ ok: true, uname: c.u });
++  }
++  // аватарка / баннер: файл уже загружен через media/*, тут только привязываем
++  if (path === "me/ava" && req.method === "POST") {
++    const col = b.which === "banner" ? "banner" : "ava";
++    const old = me[col] || "";
++    let id = null;
++    if (!b.clear) {
++      const md = await db.prepare("SELECT id,kind FROM media WHERE id=? AND hwid=? AND done=1").bind(String(b.id || ""), hwid).first();
++      if (!md) return json({ ok: false, error: "Картинка не загрузилась, попробуй ещё раз" });
++      if (md.kind !== "photo" && md.kind !== "gif") return json({ ok: false, error: "Нужна картинка (фото или GIF)" });
++      id = md.id;
++    }
++    await db.prepare(`UPDATE people SET ${col}=? WHERE hwid=?`).bind(id, hwid).run();
++    if (old && old !== id && !(await mediaUsed(db, old))) await mediaDelete(env, [old]);
++    return json({ ok: true, url: id ? await mediaUrl(env, url.origin, id) : "" });
++  }
++  if (path === "me/ptheme" && req.method === "POST") {
++    const t = PTHEMES.includes(b.t) ? b.t : "";
++    await db.prepare("UPDATE people SET ptheme=? WHERE hwid=?").bind(t || null, hwid).run();
++    return json({ ok: true, ptheme: t });
++  }
+@@ -1682,2 +2006,3 @@
+-    const pid = url.searchParams.get("pid"), mid = +url.searchParams.get("msg") || 0;
+-    if (pid) h = ((await db.prepare("SELECT hwid FROM people WHERE pid=?").bind(pid).first()) || {}).hwid || "";
++    const pid = url.searchParams.get("pid"), mid = +url.searchParams.get("msg") || 0, un = url.searchParams.get("u");
++    if (un) h = ((await findPerson(env, un.replace(/^@/, ""))) || {}).hwid || "";
++    else if (pid) h = ((await db.prepare("SELECT hwid FROM people WHERE pid=?").bind(pid).first()) || {}).hwid || "";
+@@ -1711,0 +2037,6 @@
++  // крон (Cloudflare → Settings → Triggers → Cron, «* * * * *») — отложенные уходят вовремя, даже если беседу никто не открыл
++  async scheduled(ev, env, ctx) {
++    if (!env.CLUB) return;
++    await clubInit(env);
++    await flushSched(env, ctx, 3);
++  },
+diff -rN -U0 a/Raspisanie8D/whatsnew.txt b/Raspisanie8D/whatsnew.txt
+--- a/Raspisanie8D/whatsnew.txt
++++ b/Raspisanie8D/whatsnew.txt
+@@ -1,5 +1,5 @@
+-• ⚡ Приложение сильно быстрее: фон с эффектами теперь рисуется в отдельном потоке и больше не тормозит интерфейс, вкладки переключаются легче во всех стилях
+-• 🤖 Бот беседы «кто я»: напиши «кто я» — он ответит твоей карточкой; ответь на чьё-то сообщение «кто ты» — пришлёт карточку автора
+-• ⚙️ Свою карточку можно настроить: спрятать био, статистику, ачивки или дату и поменять их порядок
+-• 🦄 Стикеры в беседе: набор анимированных стикеров и поиск стикеров, недавние сверху
+-• 📌 Закреп из беседы и режимы закрепа (только владелец / с админами / все)
++• 💬 Беседа как в Telegram: свайп вправо по сообщению — ответить, беседа уезжает за пальцем при жесте «назад», большие анимированные эмодзи 💩🔥😂
++• 🕓 Отложенные сообщения: зажми кнопку отправки → «Отправить позже»
++• 👤 Новая вкладка «Профиль»: своя аватарка, баннер и анимированная тема (снег, звёзды, сакура, матрица…)
++• @ Юзернеймы: у всех есть @user_N, можно поставить свой; упоминания кликабельные
++• 🤖 Команды бота: /help, /list, /user @юзер, /ban, /mute, /del, /pin… и новое звание 💎 совладелец
