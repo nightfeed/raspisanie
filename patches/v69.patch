@@ -1,0 +1,33 @@
+diff -rN -U0 a/Raspisanie8D/app/build.gradle.kts b/Raspisanie8D/app/build.gradle.kts
+--- a/Raspisanie8D/app/build.gradle.kts
++++ b/Raspisanie8D/app/build.gradle.kts
+@@ -13,2 +13,2 @@
+-        versionCode = 60
+-        versionName = "6.8"
++        versionCode = 61
++        versionName = "6.9"
+diff -rN -U0 a/Raspisanie8D/app/src/main/assets/index.html b/Raspisanie8D/app/src/main/assets/index.html
+--- a/Raspisanie8D/app/src/main/assets/index.html
++++ b/Raspisanie8D/app/src/main/assets/index.html
+@@ -2875 +2875 @@
+-      const r=await api(b.dataset.sn?"chat/sched/now":"chat/sched/del",{id:+(b.dataset.sn||b.dataset.sd)});
++      const r=await api(b.dataset.sn?"chat/schednow":"chat/scheddel",{id:+(b.dataset.sn||b.dataset.sd)});
+diff -rN -U0 a/Raspisanie8D/bot/worker.js b/Raspisanie8D/bot/worker.js
+--- a/Raspisanie8D/bot/worker.js
++++ b/Raspisanie8D/bot/worker.js
+@@ -1691 +1691,2 @@
+-  if ((path === "chat/sched/del" || path === "chat/sched/now") && req.method === "POST") {
++  // chat/schednow, chat/scheddel (приложение пропускает в адресе только один «/»; старые имена тоже понимаем)
++  if (["chat/scheddel", "chat/schednow", "chat/sched/del", "chat/sched/now"].includes(path) && req.method === "POST") {
+@@ -1694 +1695 @@
+-    if (path === "chat/sched/now") {
++    if (path.endsWith("now")) {
+diff -rN -U0 a/Raspisanie8D/whatsnew.txt b/Raspisanie8D/whatsnew.txt
+--- a/Raspisanie8D/whatsnew.txt
++++ b/Raspisanie8D/whatsnew.txt
+@@ -1,2 +1,3 @@
+-• ⚡ Вкладки переключаются сразу, даже когда телефон нагружен (раньше из «Профиля» могло не переключаться)
+-• 🖼 Аватарка и баннер теперь сжимаются под свой размер — меньше лагов в профиле и беседе. Перезалей их, чтобы стало легче
++• 🕓 Отложенные: кнопки «➤ отправить сейчас» и «✕ удалить» больше не пишут «Нет связи с сервером»
++• ⚡ Вкладки переключаются сразу, даже когда телефон нагружен
++• 🖼 Аватарка и баннер сжимаются под свой размер — перезалей их, чтобы стало легче
