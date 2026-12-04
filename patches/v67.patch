@@ -1,0 +1,68 @@
+diff -rN -U0 a/Raspisanie8D/app/build.gradle.kts b/Raspisanie8D/app/build.gradle.kts
+--- a/Raspisanie8D/app/build.gradle.kts
++++ b/Raspisanie8D/app/build.gradle.kts
+@@ -13,2 +13,2 @@
+-        versionCode = 58
+-        versionName = "6.6"
++        versionCode = 59
++        versionName = "6.7"
+diff -rN -U0 a/Raspisanie8D/app/src/main/assets/index.html b/Raspisanie8D/app/src/main/assets/index.html
+--- a/Raspisanie8D/app/src/main/assets/index.html
++++ b/Raspisanie8D/app/src/main/assets/index.html
+@@ -720,0 +721,4 @@
++/* v6.7 */
++.chday.chmore{position:static}
++#fx.bkend{transition:transform .26s cubic-bezier(.2,.9,.3,1)}
++.tools{display:flex;gap:8px;margin:4px 0 6px}.tools .fxb{flex:1;height:48px;font-size:15px}
+@@ -762 +765,0 @@
+-  <button class="tab" data-t="3"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h1.5M12 12h1.5M8 16.5h1.5M12 16.5h1.5M16 12v4.5"/></svg></span><span class="tl">Решатель</span></button>
+@@ -764 +766,0 @@
+-  <button class="tab" data-t="5"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 3.8 5.8 3.8 9s-1.2 6.2-3.8 9c-2.6-2.8-3.8-5.8-3.8-9S9.4 5.8 12 3z"/></svg></span><span class="tl">Браузер</span></button>
+@@ -808,0 +811 @@
++  <div class="tools"><button class="fxb" id="gosolver">🧮 Решатель</button><button class="fxb" id="gobrowser">🌐 Браузер</button></div>
+@@ -1797 +1800 @@
+-  let h=CH.more&&CH.msgs.length>=60?`<div class="chday"><span>${CH.old?"Загружаю…":"↑ потяни выше — старые"}</span></div>`:"";
++  let h=CH.more&&CH.msgs.length>=60?`<div class="chday chmore"><span>${CH.old?"Загружаю…":"↑ потяни выше — старые"}</span></div>`:"";
+@@ -2459 +2462 @@
+-  const b=tabBtns()[i];if(!b)return null;
++  const b=TB.querySelector(`.tab[data-t="${i}"]`);if(!b)return null; /* i — номер вкладки (data-t), а не место в панели */
+@@ -2492 +2495 @@
+-  const g=tabGeo(i,false);if(!g)return;
++  const g=tabGeo(i,false);IND.style.opacity=g?"":"0";if(!g)return; /* «Решатель» открыт из настроек — капсулу прячем */
+@@ -2511 +2514 @@
+-  let best=0,bd=1e9;tabBtns().forEach((b,i)=>{const r=b.getBoundingClientRect(),d=Math.abs(r.left+r.width/2-cx);if(d<bd){bd=d;best=i}});return best;
++  let best=0,bd=1e9;tabBtns().forEach(b=>{const r=b.getBoundingClientRect(),d=Math.abs(r.left+r.width/2-cx);if(d<bd){bd=d;best=+b.dataset.t}});return best;
+@@ -2523 +2526 @@
+-  tabBtns().forEach((b,k)=>b.classList.toggle("hov",k===i));
++  tabBtns().forEach(b=>b.classList.toggle("hov",+b.dataset.t===i));
+@@ -2900,2 +2903,3 @@
+-function bkMove(px){const W=innerWidth,x=Math.max(0,Math.min(W,px));BK.x=x;CHV.style.transform=`translate3d(${x.toFixed(1)}px,0,0)`;$("chshade").style.opacity=(.35*(1-x/W)).toFixed(3)}
+-window.backStart=()=>{BK.on=bkCanChat();if(!BK.on)return;CHT.blur();CHV.classList.remove("bkend");CHV.classList.add("bk");$("chshade").style.display="block";bkMove(0)};
++function bkMove(px){const W=innerWidth,x=Math.max(0,Math.min(W,px));BK.x=x;CHV.style.transform=`translate3d(${x.toFixed(1)}px,0,0)`;
++  if(document.body.classList.contains("chwall"))cv.style.transform=x?`translate3d(${x.toFixed(1)}px,0,0)`:""; /* обои беседы рисуются отдельным слоем — двигаем и их, иначе под пальцем белая дыра */$("chshade").style.opacity=(.35*(1-x/W)).toFixed(3)}
++window.backStart=()=>{BK.on=bkCanChat();if(!BK.on)return;CHT.blur();CHV.classList.remove("bkend");cv.classList.remove("bkend");CHV.classList.add("bk");$("chshade").style.display="block";bkMove(0)};
+@@ -2903,2 +2907,2 @@
+-const bkReset=()=>{CHV.classList.remove("bk","bkend");CHV.style.transform="";$("chshade").style.display="";$("chshade").style.opacity=0};
+-window.backCancel=()=>{if(!BK.on)return;BK.on=false;CHV.classList.add("bkend");bkMove(0);setTimeout(bkReset,280)};
++const bkReset=()=>{CHV.classList.remove("bk","bkend");cv.classList.remove("bkend");CHV.style.transform="";cv.style.transform="";$("chshade").style.display="";$("chshade").style.opacity=0};
++window.backCancel=()=>{if(!BK.on)return;BK.on=false;CHV.classList.add("bkend");cv.classList.add("bkend");bkMove(0);setTimeout(bkReset,280)};
+@@ -2906 +2910 @@
+-  BK.on=false;CHV.classList.add("bkend");bkMove(innerWidth);
++  BK.on=false;CHV.classList.add("bkend");cv.classList.add("bkend");bkMove(innerWidth);
+@@ -2909 +2913,3 @@
+-{const prevBack=window.onBack;window.onBack=()=>{if(BK.on){bkCommit();return true}return prevBack()}}
++$("gosolver").onclick=()=>{openSheet(false);setTimeout(()=>setTab(3),180)};
++$("gobrowser").onclick=()=>{openSheet(false);setTimeout(openBrowser,180)};
++{const prevBack=window.onBack;window.onBack=()=>{if(BK.on){bkCommit();return true}if(prevBack())return true;if(tab===3){setTab(0);return true}return false}} /* из «Решателя» «назад» — на «Уроки» */
+diff -rN -U0 a/Raspisanie8D/whatsnew.txt b/Raspisanie8D/whatsnew.txt
+--- a/Raspisanie8D/whatsnew.txt
++++ b/Raspisanie8D/whatsnew.txt
+@@ -1,5 +1,3 @@
+-• 💬 Беседа как в Telegram: свайп вправо по сообщению — ответить, беседа уезжает за пальцем при жесте «назад», большие анимированные эмодзи 💩🔥😂
+-• 🕓 Отложенные сообщения: зажми кнопку отправки → «Отправить позже»
+-• 👤 Новая вкладка «Профиль»: своя аватарка, баннер и анимированная тема (снег, звёзды, сакура, матрица…)
+-• @ Юзернеймы: у всех есть @user_N, можно поставить свой; упоминания кликабельные
+-• 🤖 Команды бота: /help, /list, /user @юзер, /ban, /mute, /del, /pin… и новое звание 💎 совладелец
++• 🔧 Жест «назад» в беседе с обоями: вместе с беседой уезжают и обои — больше нет белой дыры
++• 🧮 «Решатель» и 🌐 «Браузер» переехали в настройки (⚙️) — внизу теперь 5 вкладок
++• 💬 Плашка «потяни выше» больше не налезает на «Сегодня»
