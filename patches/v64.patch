@@ -1,0 +1,256 @@
+diff -rN -U1 a/Raspisanie8D/app/build.gradle.kts b/Raspisanie8D/app/build.gradle.kts
+--- a/Raspisanie8D/app/build.gradle.kts
++++ b/Raspisanie8D/app/build.gradle.kts
+@@ -12,4 +12,4 @@
+         targetSdk = 35
+-        versionCode = 55
+-        versionName = "6.3"
++        versionCode = 56
++        versionName = "6.4"
+     }
+diff -rN -U1 a/Raspisanie8D/app/src/main/assets/index.html b/Raspisanie8D/app/src/main/assets/index.html
+--- a/Raspisanie8D/app/src/main/assets/index.html
++++ b/Raspisanie8D/app/src/main/assets/index.html
+@@ -397,2 +397,3 @@
+ .rlr{display:flex;gap:6px;align-items:center;margin-bottom:8px}
++.pmseg{display:flex;gap:6px}.pmseg .fxb{flex:1;padding:10px 4px;font-size:12.5px}.pmseg .fxb.on{background:var(--pink);color:var(--on,#fff);border-color:transparent}
+ .rlr input{min-width:0;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);padding:0 10px;font:600 14px Manrope,sans-serif}
+@@ -411,2 +412,9 @@
+ @media(prefers-reduced-motion:reduce){.cb.nw,.cb.mine.nw,#chsend.fly svg{animation:none}}.cb.sel{transform:scale(.97)}.cb.flash{background:color-mix(in srgb,var(--pink) 40%,var(--card))}
++/* сообщение-карточка «кто я» */
++.ccard{min-width:min(260px,64vw);padding:4px 2px 28px;cursor:pointer}.cct{display:flex;gap:10px;align-items:center;margin-bottom:8px}.cct b{font:800 15px Manrope,sans-serif}
++.wav.sm{width:40px;height:40px;font-size:17px;box-shadow:none}.cct .rtag{margin-left:0;margin-top:3px}.cct .mtag{margin-right:4px}
++.ccbio{font:500 13.5px/1.4 Manrope,sans-serif;opacity:.9;margin-bottom:8px;white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
++.ccst{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:6px}.ccst span{background:color-mix(in srgb,var(--ink) 8%,transparent);border-radius:10px;padding:6px 2px;text-align:center;font:600 10px/1.2 Manrope,sans-serif;opacity:.85}
++.ccst b{display:block;font:800 15px Unbounded,Manrope,sans-serif}.ccft{font:600 11px Manrope,sans-serif;opacity:.65}
++.chpin{cursor:pointer}.chpin small{display:block;opacity:.6;font-size:11px;margin-top:2px}.chpin .pinx{margin-left:auto;border:0;background:none;color:inherit;opacity:.6;font-size:16px;padding:0 2px;cursor:pointer}
+ .cn{font:800 12.5px Manrope,sans-serif;margin-bottom:2px}
+@@ -1551,2 +1559,7 @@
+   if(!md)return"";
++  if(md.k==="card"&&md.c){const c=md.c; /* «кто я» — карточка прямо в беседе, нажми — откроется полный профиль */
++    return`<div class="ccard" data-card="1"><div class="cct"><span class="wav sm" style="background:${nickCol(c.nick)}">${esc([...(c.nick||"?")][0].toUpperCase())}</span><div><b>${esc(c.nick)}</b><div>${c.role?`<span class="mtag r-${c.role}">${ROLE_RU[c.role]}</span>`:""}${tagHtml(c.tag)}</div></div></div>
++      ${c.bio?`<div class="ccbio">${esc(c.bio)}</div>`:""}
++      <div class="ccst"><span><b>${c.msgs}</b>сообщ.</span><span><b>${c.reacts}</b>реакций</span><span><b>${c.thanks}</b>спасибо</span><span><b>${c.points}</b>очков</span></div>
++      <div class="ccft">🪪 кто я${c.ach?` · 🏆 ${c.ach} ачивок`:""} · нажми — профиль</div></div>`}
+   if(md.k==="gif"&&md.g)return`<img class="cmg" data-view="${giphy(md.g,1)}" src="${giphy(md.g)}" alt="GIF" loading="lazy" decoding="async" style="${mediaBox(md.w,md.h,220)}">`;
+@@ -1563,3 +1576,3 @@
+   let h="";if(!prev||dayLbl(prev.at)!==dayLbl(m.at))h+=`<div class="chday"><span>${dayLbl(m.at)}</span></div>`;
+-  const onlyMedia=m.media&&!m.text,emo=!m.media&&/^(\p{Extended_Pictographic}|‍|️|\p{Emoji_Modifier}|\s){1,12}$/u.test(m.text)&&m.text.trim().length<=12;
++  const isCard=m.media&&m.media.k==="card";if(isCard)m={...m,text:""};const onlyMedia=m.media&&!m.text,emo=!m.media&&/^(\p{Extended_Pictographic}|‍|️|\p{Emoji_Modifier}|\s){1,12}$/u.test(m.text)&&m.text.trim().length<=12;
+   h+=`<div class="cb${m.mine?" mine":""}${grp?" grp":""}${m.pend?" pend":""}${onlyMedia?" media":""}${emo?" emo":""}" data-id="${m.id}">`+
+@@ -1651,3 +1664,3 @@
+   if(!r.ok)return{changed:false,added:[]};
+-  CH.admin=!!r.admin;CH.mod=!!r.mod;CH.mute=r.mute||0;if(r.rd!==undefined)CH.rdNew=Math.max(CH.rd||0,r.rd);if(r.pin!==undefined)CH.pin=r.pin;if(r.rs)CH.rs=r.rs;CH.typing=r.typing||[];
++  CH.admin=!!r.admin;CH.mod=!!r.mod;if(r.canPin!==undefined)CH.canPin=!!r.canPin;CH.mute=r.mute||0;if(r.rd!==undefined)CH.rdNew=Math.max(CH.rd||0,r.rd);if(r.pin!==undefined)CH.pin=r.pin;if(r.rs)CH.rs=r.rs;CH.typing=r.typing||[];
+   const gone=new Set(r.gone||[]);let added=[],removed=false;
+@@ -1668,3 +1681,3 @@
+ function chatTopBars(){
+-  const pin=CH.pin&&CH.pin.text;$("chpin").hidden=!pin;if(pin)$("chpin").innerHTML=`<span>📌</span><div>${esc(pin)}</div>`;
++  const pin=CH.pin&&CH.pin.text;$("chpin").hidden=!pin;if(pin)$("chpin").innerHTML=`<span>📌</span><div>${esc(pin)}${CH.pin.by?`<small>${CH.pin.from&&CH.pin.from!==CH.pin.by?esc(CH.pin.from)+" · закрепил(а) "+esc(CH.pin.by):"закрепил(а) "+esc(CH.pin.by)}</small>`:""}</div>${CH.canPin?`<button class="pinx" data-unpin="1" aria-label="Открепить">✕</button>`:""}`;
+   const muted=CH.mute>Date.now();$("chmute").hidden=!muted;$("chin").hidden=muted;
+@@ -1778,3 +1791,3 @@
+   const myRx=((m.rx||[]).find(x=>x[2])||[])[0];
+-  mn.innerHTML=`<div class="rxs">${REACTS.map(e=>`<button data-r="${e}" class="${e===myRx?"me":""}">${e}</button>`).join("")}</div><button data-m="seen" class="seen" id="chmseen">👁 Кто прочитал…</button>${m.rx&&m.rx.length?`<button data-m="rxw" class="seen">${m.rx.slice(0,3).map(x=>x[0]).join("")} Реакции: ${m.rx.reduce((a,x)=>a+x[1],0)} — кто поставил</button>`:""}<button data-m="reply">↩ Ответить</button>`+(m.text?`<button data-m="copy">📋 Копировать</button>`:"")+
++  mn.innerHTML=`<div class="rxs">${REACTS.map(e=>`<button data-r="${e}" class="${e===myRx?"me":""}">${e}</button>`).join("")}</div><button data-m="seen" class="seen" id="chmseen">👁 Кто прочитал…</button>${m.rx&&m.rx.length?`<button data-m="rxw" class="seen">${m.rx.slice(0,3).map(x=>x[0]).join("")} Реакции: ${m.rx.reduce((a,x)=>a+x[1],0)} — кто поставил</button>`:""}<button data-m="reply">↩ Ответить</button>${CH.canPin?`<button data-m="pin">📌 Закрепить</button>`:""}`+(m.text?`<button data-m="copy">📋 Копировать</button>`:"")+
+     (m.mine||CH.admin||CH.mod?`<button data-m="del" class="red">🗑 Удалить${!m.mine?CH.admin?" (админ)":" (модер)":""}</button>`:"")+(!m.mine?`<button data-m="rep" class="red">🚩 Пожаловаться</button>`:"")+
+@@ -1793,2 +1806,3 @@
+     else if(a==="seen")seenShow(m);
++    else if(a==="pin"){const r=await api("chat/pin",{id:m.id});if(r.ok){CH.pin=r.pin;chatTopBars();toast("📌 Закреплено")}else toast(r.error||"Не получилось")}
+     else if(a==="rxw")reactsShow(m);
+@@ -1802,3 +1816,2 @@
+   const text=CHT.value.trim();if(!text)return;
+-  if(/^кто\s*я\s*[?!.)]*$/i.test(text)){CHT.value="";chatGrow();whoShow(null);return} /* «кто я» — в беседу не уходит, открывается твоя карточка */
+   const rep=CH.reply,k="t"+(++CH.pn),pm={id:k,nick:"",text,at:Date.now(),mine:true,pend:true,reply:rep?{id:rep.id,nick:rep.nick,text:(rep.prev||rep.text||"").slice(0,90)}:null};
+@@ -1946,2 +1959,6 @@
+ $("chx").onclick=chatClose;
++$("chpin").onclick=async e=>{
++  if(e.target.closest("[data-unpin]")){const r=await api("chat/pin",{unpin:true});if(r.ok){CH.pin=null;chatTopBars();toast("Откреплено")}else toast(r.error||"Не получилось");return}
++  const id=CH.pin&&CH.pin.msg,el=id&&CHM.querySelector(`.cb[data-id="${id}"]`); /* нажал на закреп — едем к сообщению */
++  if(el){chStick=false;el.scrollIntoView({behavior:"smooth",block:"center"});el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),1400)}};
+ $("chnew").onclick=()=>{$("chnew").hidden=true;chBottom(true)};
+@@ -1961,3 +1978,3 @@
+   if(rxLpDone&&e.target.closest(".crx")){rxLpDone=false;return}
+-  const av=e.target.closest(".cav,.cn");if(av){const el=av.closest(".cb");if(el&&el.dataset.id){chatMenu(false);whoShow({msg:el.dataset.id});return}}
++  const av=e.target.closest(".cav,.cn,[data-card]");if(av){const el=av.closest(".cb");if(el&&el.dataset.id){chatMenu(false);whoShow({msg:el.dataset.id});return}}
+   const rc=e.target.closest(".crx [data-rx]");if(rc){const el=rc.closest(".cb"),m=CH.msgs.find(x=>String(x.id)===el.dataset.id);if(m)rxToggle(m,rc.dataset.rx);return}
+@@ -2146,3 +2163,3 @@
+     h+=`<div class="chd"><div class="h3">Закреп и объявление</div></div><div class="cset" style="padding:12px 14px">
+-      ${CL.feed&&CL.feed.owner?`<label style="border:0;min-height:40px">🔒 Закреп и объявления — только у меня<input type="checkbox" data-x="pinlock" ${s.pinlock?"checked":""}></label><div style="font-size:12px;color:var(--mut);margin:-4px 0 10px">Когда админ делает закреп или рассылку, тебе в Telegram приходит, кто это сделал.</div>`:s.pinlock?`<div class="gmsg" style="margin:0 0 10px">🔒 Владелец закрыл закреп и объявления — сейчас их может делать только он.</div>`:""}
++      ${CL.feed&&CL.feed.owner?`<div style="font-size:13px;font-weight:800;margin-bottom:6px">Кто может закреплять</div><div class="pmseg">${[["owner","👑 Только я"],["admins","⭐ Я и админы"],["all","👥 Все"]].map(([k,l])=>`<button class="fxb${(s.pinmode||"admins")===k?" on":""}" data-x="pinmode" data-v="${k}">${l}</button>`).join("")}</div><div style="font-size:12px;color:var(--mut);margin:6px 0 10px">«Все» — любой может закрепить сообщение в беседе (зажми сообщение → 📌). Рассылку в Telegram делаешь ты${(s.pinmode||"admins")!=="owner"?" и админы":""}. Если закрепляет не владелец — тебе в Telegram приходит, кто это сделал.</div>`:s.pinmode==="owner"?`<div class="gmsg" style="margin:0 0 10px">🔒 Владелец закрыл закреп и объявления — сейчас их может делать только он.</div>`:""}
+       <textarea id="apin" class="atx" maxlength="400" rows="3" placeholder="Текст закрепа вверху беседы">${esc((s.pin||{}).text||"")}</textarea>
+@@ -2207,3 +2224,3 @@
+   if(a==="gopend"){ADM.flt="pending";admTab("ppl");return}
+-  if(a==="pinlock"){const r=await api("admin/pinlock",{on:x.checked});if(r.ok){ADM.stats.pinlock=r.pinlock;toast(r.pinlock?"🔒 Объявления только у тебя":"🔓 Админы снова могут делать объявления")}else{x.checked=!x.checked;toast(r.error||"Не получилось")}return}
++  if(a==="pinmode"){const r=await api("admin/pinmode",{mode:x.dataset.v});if(r.ok){ADM.stats.pinmode=r.pinmode;toast({owner:"👑 Закреплять можешь только ты",admins:"⭐ Закреплять можете ты и админы",all:"👥 Закреплять могут все"}[r.pinmode]);admRender()}else toast(r.error||"Не получилось");return}
+   if(a==="radd"||a==="rdel"||a==="rsave"){
+diff -rN -U1 a/Raspisanie8D/bot/worker.js b/Raspisanie8D/bot/worker.js
+--- a/Raspisanie8D/bot/worker.js
++++ b/Raspisanie8D/bot/worker.js
+@@ -254,3 +254,3 @@
+         text: isAdmin
+-          ? "Ты админ. Сюда будут приходить заявки.\n/list — последние устройства\n/ban HWID, /unban HWID\n/nick Старый ник = Новый ник — поменять ник\n/maint текст — техработы (приложение только у админов), /maint off — выключить\n/pinlock on — объявления только у владельца, /pinlock off — снова у админов\n/link Ник — привязать устройство к твоему Telegram\n/del Ник — удалить телефон (снова экран входа)\n/mod Ник — дать модерку, /unmod Ник — снять\n/mods — список модеров"
++          ? "Ты админ. Сюда будут приходить заявки.\n/list — последние устройства\n/ban HWID, /unban HWID\n/nick Старый ник = Новый ник — поменять ник\n/maint текст — техработы (приложение только у админов), /maint off — выключить\n/pinlock on — закреп и объявления только у владельца, off — и у админов, all — закреплять могут все\n/link Ник — привязать устройство к твоему Telegram\n/del Ник — удалить телефон (снова экран входа)\n/mod Ник — дать модерку, /unmod Ник — снять\n/mods — список модеров"
+           : "Открой приложение «Расписание уроков» и нажми «Зарегистрироваться» — бот получит заявку.\n\nТвой Telegram ID: " + from.id,
+@@ -370,4 +370,5 @@
+     const rest = m.text.trim().slice(8).trim();
+-    const on = !/^(off|выкл|0|нет)$/i.test(rest);
+-    await env.DB.put("cfg:pinlock", on ? "1" : "0");
++    const all = /^(all|все|всем)$/i.test(rest), on = !all && !/^(off|выкл|0|нет)$/i.test(rest);
++    await env.DB.put("cfg:pinmode", all ? "all" : on ? "owner" : "admins");
++    if (all) return tg(env, "sendMessage", { chat_id: m.chat.id, text: "📌 Теперь закреплять сообщения в беседе могут все.\nТолько ты: /pinlock on · ты и админы: /pinlock off" });
+     return tg(env, "sendMessage", { chat_id: m.chat.id, text: on ? "🔒 Закреп и объявления теперь может делать только владелец.\nОткрыть админам: /pinlock off" : "🔓 Закреп и объявления снова могут делать админы.\nЗакрыть: /pinlock on" });
+@@ -421,3 +422,3 @@
+ };
+-const KIND_RU = { photo: "📷 Фото", gif: "🎞 GIF", voice: "🎤 Голосовое", video: "🎬 Видео" };
++const KIND_RU = { card: "🪪 Карточка «кто я»", photo: "📷 Фото", gif: "🎞 GIF", voice: "🎤 Голосовое", video: "🎬 Видео" };
+ async function mediaSig(env, id) {
+@@ -757,12 +758,13 @@
+ 
+-  if (path === "admin/pinlock" && req.method === "POST") {
++  if ((path === "admin/pinlock" || path === "admin/pinmode") && req.method === "POST") {
+     if (myRank < 3) return json({ ok: false, error: "Это может только владелец 👑" }, 403);
+-    await env.DB.put("cfg:pinlock", b.on ? "1" : "0");
+-    return json({ ok: true, pinlock: !!b.on });
++    const mode = path === "admin/pinlock" ? (b.on ? "owner" : "admins") : ["owner", "admins", "all"].includes(b.mode) ? b.mode : "admins";
++    await env.DB.put("cfg:pinmode", mode);
++    return json({ ok: true, pinmode: mode, pinlock: mode === "owner" });
+   }
+   if (path === "admin/pin" && req.method === "POST") {
+-    if (myRank < 3 && (await env.DB.get("cfg:pinlock")) === "1") return json({ ok: false, error: "🔒 Закреп и объявления сейчас может делать только владелец" }, 403);
++    if (myRank < 3 && (await pinMode(env)) === "owner") return json({ ok: false, error: "🔒 Закреп и объявления сейчас может делать только владелец" }, 403);
+     const text = clean(b.text, 400);
+     const who = ((await getDev(env, me)) || {}).nick || "?";
+-    await cfgSet(env, "pin", text ? { text, at: now } : null);
++    await cfgSet(env, "pin", text ? { text, at: now, by: who } : null);
+     let sent = 0;
+@@ -782,8 +784,3 @@
+     // владельцу — кто это сделал (если не он сам)
+-    if (myRank < 3) {
+-      const what = !text ? "открепил закреп" : b.tg ? `разослал объявление в Telegram (${sent} чел.)` : "поставил закреп в беседе";
+-      for (const id of admins(env)) {
+-        await tg(env, "sendMessage", { chat_id: id, parse_mode: "HTML", text: `📌 <b>${esc(who)}</b> ${what}${text ? ":\n\n" + esc(text) : ""}\n\nHWID: <code>${me}</code>\nЗапретить объявления всем, кроме тебя: /pinlock on` });
+-      }
+-    }
++    if (myRank < 3) await pinNotify(env, who, me, !text ? "открепил закреп" : b.tg ? `разослал объявление в Telegram (${sent} чел.)` : "поставил закреп в беседе", text);
+     return json({ ok: true, sent });
+@@ -812,3 +809,3 @@
+       maint: (await env.DB.get("cfg:maint", "json")) || { on: false, text: "" },
+-      pinlock: (await env.DB.get("cfg:pinlock")) === "1",
++      pinmode: await pinMode(env),
+     });
+@@ -995,2 +992,36 @@
+ const tagClean = (x) => { const n = clean(x && x.name, 24); if (!n) return null; return { n, e: clean(x.emoji, 8), c: /^#[0-9a-f]{6}$/i.test((x && x.color) || "") ? x.color : "#9b8cff" }; };
++// карточка человека: для «кто я», профиля и сообщения-карточки в беседе
++async function cardOf(env, h, viewer) {
++  const db = env.CLUB, now = Date.now();
++  const d = await getDev(env, h);
++  if (!d || d.status !== "approved") return null;
++  const self = h === viewer;
++  const [pe, mc, rx, th, first] = (await db.batch([
++    db.prepare("SELECT pid,nick,bday,show_bday,points,ach,seen FROM people WHERE hwid=?").bind(h),
++    db.prepare("SELECT COUNT(*) n FROM msgs WHERE hwid=? AND hidden=0").bind(h),
++    db.prepare("SELECT COUNT(*) n FROM reacts x JOIN msgs m ON m.id=x.msg WHERE m.hwid=? AND x.hwid<>?").bind(h, h),
++    db.prepare("SELECT COUNT(*) n FROM thanks WHERE dst=?").bind(h),
++    db.prepare("SELECT MIN(at) t FROM msgs WHERE hwid=?").bind(h),
++  ])).map((x) => (x.results || [])[0] || {});
++  const rl = (await rolesList(env)).list;
++  let ach = [];
++  try { ach = JSON.parse(pe.ach || "[]"); } catch (e) { /* пусто */ }
++  return {
++    self, pid: pe.pid || "", nick: d.nick, role: isAdminDev(env, d) ? "owner" : d.adm ? "admin" : d.mod ? "mod" : "", tag: tagOf(d, rl), bio: d.bio || "",
++    since: Math.min(d.created || now, first.t || now), seen: pe.seen || 0,
++    msgs: mc.n || 0, reacts: rx.n || 0, thanks: th.n || 0, points: pe.points || 0, ach,
++    bday: (self || pe.show_bday) && pe.bday ? pe.bday : "",
++    tagBan: self ? !!d.tagBan : undefined, roles: self ? rl : undefined,
++  };
++}
++const WHO_RE = /^кто\s*я\s*[?!.)]*$/i;
++// кто может закреплять: owner — только владелец, admins — владелец и админы, all — все
++async function pinMode(env) { const m = await env.DB.get("cfg:pinmode"); if (m) return m; return (await env.DB.get("cfg:pinlock")) === "1" ? "owner" : "admins"; }
++const canPinBy = (mode, rank) => rank >= 3 || (mode === "admins" && rank >= 2) || mode === "all";
++async function pinNotify(env, who, hwid, what, text) {
++  for (const id of admins(env)) {
++    await tg(env, "sendMessage", { chat_id: id, parse_mode: "HTML", text: `📌 <b>${esc(who)}</b> ${what}${text ? ":\n\n" + esc(text) : ""}\n\nHWID: <code>${hwid}</code>\nКто может закреплять: /pinlock on — только ты, off — ты и админы, all — все` });
++  }
++}
++
+ async function memberRoles(env, hwids) {
+@@ -1219,3 +1250,3 @@
+       rs ? db.prepare("SELECT id FROM msgs WHERE rx_at>? AND hidden=0 ORDER BY rx_at DESC LIMIT 200").bind(rs) : NONE,
+-      after ? NONE : db.prepare("SELECT value FROM config WHERE key='pin'"),
++      db.prepare("SELECT value FROM config WHERE key='pin'"),
+     ];
+@@ -1252,3 +1283,4 @@
+     let pin;
+-    if (!after) { try { pin = pinRow[0] ? JSON.parse(pinRow[0].value) : null; } catch (e) { pin = null; } }
++    try { pin = pinRow[0] ? JSON.parse(pinRow[0].value) : null; } catch (e) { pin = null; }
++    const pm = after ? null : await pinMode(env);
+     return json({
+@@ -1264,2 +1296,3 @@
+       msgs: out,
++      canPin: pm ? canPinBy(pm, myRank) : undefined,
+       rv: rl.v || 0,
+@@ -1333,2 +1366,6 @@
+     if (!text && !media) return json({ ok: false, error: "Пустое сообщение" });
++    if (!media && WHO_RE.test(text)) { // «кто я» — в беседе появляется карточка, видно всем
++      const c = await cardOf(env, hwid, hwid);
++      if (c) media = { k: "card", c: { nick: c.nick, role: c.role, tag: c.tag, bio: c.bio, msgs: c.msgs + 1, reacts: c.reacts, thanks: c.thanks, points: c.points, ach: c.ach.length, since: c.since } };
++    }
+     const last = await db.prepare("SELECT at, text FROM msgs WHERE hwid=? ORDER BY id DESC LIMIT 1").bind(hwid).first();
+@@ -1351,2 +1388,18 @@
+ 
++  if (path === "chat/pin" && req.method === "POST") {
++    if (!canPinBy(await pinMode(env), myRank)) return json({ ok: false, error: "🔒 Закреплять сейчас нельзя" }, 403);
++    if (b.unpin) {
++      await cfgSet(env, "pin", null);
++      if (myRank < 3) await pinNotify(env, dev.nick, hwid, "открепил закреп", "");
++      return json({ ok: true, pin: null });
++    }
++    const m = await db.prepare("SELECT id,nick,text,media FROM msgs WHERE id=? AND hidden=0").bind(+b.id || 0).first();
++    if (!m) return json({ ok: false, error: "Сообщение удалено" });
++    const t = clean(m.text || preview(m), 400);
++    const pin = { text: t, at: now, by: dev.nick, from: m.nick, msg: m.id };
++    await cfgSet(env, "pin", pin);
++    if (myRank < 3) await pinNotify(env, dev.nick, hwid, "закрепил сообщение " + m.nick + " в беседе", t);
++    return json({ ok: true, pin });
++  }
++
+   if (path === "chat/react" && req.method === "POST") {
+@@ -1600,25 +1653,8 @@
+     else if (mid) h = ((await db.prepare("SELECT hwid FROM msgs WHERE id=?").bind(mid).first()) || {}).hwid || "";
+-    const d = h && (await getDev(env, h));
+-    if (!d || d.status !== "approved") return json({ ok: false, error: "Не найден" });
+-    const self = h === hwid;
+-    const [pe, mc, rx, th, first] = (await db.batch([
+-      db.prepare("SELECT pid,nick,bday,show_bday,points,ach,seen FROM people WHERE hwid=?").bind(h),
+-      db.prepare("SELECT COUNT(*) n FROM msgs WHERE hwid=? AND hidden=0").bind(h),
+-      db.prepare("SELECT COUNT(*) n FROM reacts x JOIN msgs m ON m.id=x.msg WHERE m.hwid=? AND x.hwid<>?").bind(h, h),
+-      db.prepare("SELECT COUNT(*) n FROM thanks WHERE dst=?").bind(h),
+-      db.prepare("SELECT MIN(at) t FROM msgs WHERE hwid=?").bind(h),
+-    ])).map((x) => (x.results || [])[0] || {});
+-    const role = isAdminDev(env, d) ? "owner" : d.adm ? "admin" : d.mod ? "mod" : "";
+-    const rl = (await rolesList(env)).list;
+-    let ach = [];
+-    try { ach = JSON.parse(pe.ach || "[]"); } catch (e) { /* пусто */ }
+-    return json({
+-      ok: true, self, pid: pe.pid || "", nick: d.nick, role, tag: tagOf(d, rl), bio: d.bio || "",
+-      since: Math.min(d.created || now, first.t || now), seen: pe.seen || 0,
+-      msgs: mc.n || 0, reacts: rx.n || 0, thanks: th.n || 0, points: pe.points || 0, ach,
+-      bday: (self || pe.show_bday) && pe.bday ? pe.bday : "",
+-      tagBan: self ? !!d.tagBan : undefined, roles: self ? rl : undefined,
+-    });
++    const c = h && (await cardOf(env, h, hwid));
++    if (!c) return json({ ok: false, error: "Не найден" });
++    return json({ ok: true, ...c });
+   }
+ 
++
+   if (path === "stats" && req.method === "POST") {
+diff -rN -U1 a/Raspisanie8D/whatsnew.txt b/Raspisanie8D/whatsnew.txt
+--- a/Raspisanie8D/whatsnew.txt
++++ b/Raspisanie8D/whatsnew.txt
+@@ -1 +1,4 @@
++• 🪪 «кто я» теперь появляется в беседе карточкой — её видят все, нажми на неё — откроется профиль
++• 📌 Закреп из беседы: зажми сообщение → «Закрепить». Владелец решает, кто может: только он, он и админы или все
++• 📌 На закрепе видно, кто его поставил; нажми — перейдёшь к сообщению
+ • 🙋 Напиши в беседу «кто я» — откроется твоя карточка: ник, роль, био, статистика
