@@ -1,0 +1,18 @@
+diff -rN -U0 a/Raspisanie8D/app/build.gradle.kts b/Raspisanie8D/app/build.gradle.kts
+--- a/Raspisanie8D/app/build.gradle.kts
++++ b/Raspisanie8D/app/build.gradle.kts
+@@ -13,2 +13,2 @@
+-        versionCode = 61
+-        versionName = "6.9"
++        versionCode = 62
++        versionName = "7.0"
+diff -rN -U0 a/Raspisanie8D/whatsnew.txt b/Raspisanie8D/whatsnew.txt
+--- a/Raspisanie8D/whatsnew.txt
++++ b/Raspisanie8D/whatsnew.txt
+@@ -1,3 +1,3 @@
+-• 🕓 Отложенные: кнопки «➤ отправить сейчас» и «✕ удалить» больше не пишут «Нет связи с сервером»
+-• ⚡ Вкладки переключаются сразу, даже когда телефон нагружен
+-• 🖼 Аватарка и баннер сжимаются под свой размер — перезалей их, чтобы стало легче
++• 💻 Версия для Windows: скачай Raspisanie-Windows-7.0.zip из релиза, распакуй и запусти Raspisanie8D.exe
++• 🕓 Отложенные: «➤ отправить сейчас» и «✕ удалить» работают
++• ⚡ Вкладки переключаются сразу, аватарка и баннер легче
