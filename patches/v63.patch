@@ -1,0 +1,287 @@
+diff -rN -U1 a/Raspisanie8D/app/build.gradle.kts b/Raspisanie8D/app/build.gradle.kts
+--- a/Raspisanie8D/app/build.gradle.kts
++++ b/Raspisanie8D/app/build.gradle.kts
+@@ -12,4 +12,4 @@
+         targetSdk = 35
+-        versionCode = 54
+-        versionName = "6.2"
++        versionCode = 55
++        versionName = "6.3"
+     }
+diff -rN -U1 a/Raspisanie8D/app/src/main/assets/index.html b/Raspisanie8D/app/src/main/assets/index.html
+--- a/Raspisanie8D/app/src/main/assets/index.html
++++ b/Raspisanie8D/app/src/main/assets/index.html
+@@ -381,2 +381,12 @@
+ .cb.pend{opacity:.6}
++/* карточка «кто я» */
++.wtop{display:flex;align-items:center;gap:14px;margin-bottom:12px}.wtop h2{margin:0 0 4px}
++.wav{width:64px;height:64px;flex:none;border-radius:50%;display:grid;place-items:center;font:800 26px Unbounded,Manrope,sans-serif;color:#1a1020;box-shadow:0 6px 18px -6px #000a}
++.wnm .rtag{margin-left:0}.wnm .mtag{margin-right:6px}.wmut{color:var(--mut);font-size:13px}
++.wbio{background:var(--card2);border-radius:16px;padding:12px 14px;font:500 15px/1.45 Manrope,sans-serif;white-space:pre-wrap;word-break:break-word;margin-bottom:12px}
++.wst{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}.wst div{background:var(--card2);border-radius:14px;padding:10px 4px;text-align:center;font:600 10.5px/1.2 Manrope,sans-serif;color:var(--mut)}
++.wst b{display:block;font:800 19px Unbounded,Manrope,sans-serif;color:var(--ink);margin-bottom:3px}
++.wmeta{font:600 13px Manrope,sans-serif;color:var(--mut);margin-bottom:10px}.wach{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.wach span{background:var(--card2);border-radius:99px;padding:5px 10px;font:700 12px Manrope,sans-serif}
++.wbtn{display:flex;gap:8px;margin-bottom:8px}.wbtn .fxb{flex:1}
++.cav,.cb:not(.mine) .cn,.tapall .mrow{cursor:pointer}
+ /* свои роли */
+@@ -1564,2 +1574,38 @@
+ function tickUpdate(){CHM.querySelectorAll(".cb.mine .ctk:not(.rd)").forEach(t=>{const id=+t.closest(".cb").dataset.id;if(id<=(CH.rd||0)){t.classList.add("rd");t.textContent="✓✓"}})}
++/* ---------- карточка человека: «кто я» и профиль по нажатию на аватарку ---------- */
++const ACH_RU={no3:"🛡 Без троек",perfect:"💯 Отличник",attend:"📅 Без пропусков",sor:"📝 СОР на высший",streak:"🔥 Серия",helper:"🤝 Помощник",voter:"🗳 Голосует",first:"🥇 Первый"};
++async function whoShow(q){
++  infoModal(`<div class="wcard" id="wcard"><div class="gmsg">Загружаю…</div></div>`);
++  const r=await api("me/card"+(q?q.pid?"?pid="+encodeURIComponent(q.pid):"?msg="+(+q.msg||0):""));const W=$("wcard");if(!W)return;
++  if(!r.ok){W.innerHTML=`<div class="gmsg">😕 ${esc(r.error||"Не загрузилось")}</div>`;return}
++  if(r.roles)setTags(r.roles);
++  const d=t=>{const x=new Date(t);return x.getDate()+" "+MONS[x.getMonth()]+" "+x.getFullYear()},bd=r.bday?(+r.bday.slice(3))+" "+MONS[+r.bday.slice(0,2)-1]:"";
++  const main=()=>`<div class="wtop"><span class="wav" style="background:${nickCol(r.nick)}">${esc([...(r.nick||"?")][0].toUpperCase())}</span>
++      <div class="wnm"><h2>${esc(r.nick)}</h2><div>${r.role?`<span class="mtag r-${r.role}">${ROLE_RU[r.role]}</span>`:""}${tagHtml(r.tag)||(r.self?'<span class="wmut">без роли</span>':"")}</div></div></div>
++    ${r.bio?`<div class="wbio">${esc(r.bio)}</div>`:r.self?`<div class="wbio wmut">Тут будет твоё био — расскажи о себе ✏️</div>`:""}
++    <div class="wst"><div><b>${r.msgs}</b>сообщений</div><div><b>${r.reacts}</b>реакций получено</div><div><b>${r.thanks}</b>спасибо</div><div><b>${r.points}</b>очков</div></div>
++    <div class="wmeta">📅 В классе с ${d(r.since)}${bd?` · 🎂 ${bd}`:""}</div>
++    ${(r.ach||[]).length?`<div class="wach">${r.ach.map(a=>`<span>${ACH_RU[a]||a}</span>`).join("")}</div>`:""}
++    ${r.self?`<div class="wbtn"><button class="fxb" data-w="role">🏷 Моя роль</button><button class="fxb" data-w="bio">✏️ Био</button></div>`:""}`;
++  const roleUi=()=>{const L=Object.values(TAGS),co=tagObj(r.tag)||{};
++    if(r.tagBan)return`<h2>🏷 Моя роль</h2><div class="gmsg">🚫 Админ запретил тебе ставить роли.</div><button class="fxb" style="width:100%" data-w="back">← Назад</button>`;
++    return`<h2>🏷 Моя роль</h2>${L.length?`<div class="hint2" style="margin:0">Выбери из готовых:</div><div class="tagsel">${L.map(x=>`<button class="rtagb${x.id===co.id?" on":""}" data-wp="${x.id}" style="--c:${x.color}">${esc(x.emoji||"")} ${esc(x.name)}</button>`).join("")}</div>`:""}
++      <div class="hint2" style="margin:6px 0 6px">${L.length?"…или придумай свою:":"Придумай себе роль:"}</div>
++      <div class="rlr"><input class="rle" id="wre" maxlength="8" placeholder="😎" value="${co.id?"":esc(co.e||"")}"><input class="rln" id="wrn" maxlength="24" placeholder="Название роли" value="${co.id?"":esc(co.n||"")}"><input type="color" class="rlc" id="wrc" value="${!co.id&&co.c||"#9b8cff"}"></div>
++      <button class="cta" style="margin:4px 0 8px" data-w="rsave">💾 Поставить свою роль</button>
++      <div style="display:flex;gap:8px">${r.tag?`<button class="fxb" style="flex:1" data-w="rclear">✕ Убрать роль</button>`:""}<button class="fxb" style="flex:1" data-w="back">← Назад</button></div>`};
++  const bioUi=()=>`<h2>✏️ Био</h2><textarea id="wbio" class="atx" maxlength="200" rows="4" placeholder="Пара слов о себе: что любишь, чем занимаешься…">${esc(r.bio||"")}</textarea>
++      <div style="display:flex;gap:8px;margin-top:8px"><button class="fxb" style="flex:1" data-w="back">← Назад</button><button class="cta" style="flex:1;margin:0" data-w="bsave">💾 Сохранить</button></div>`;
++  W.innerHTML=main();
++  W.onclick=async e=>{const b=e.target.closest("[data-w],[data-wp]");if(!b)return;const a=b.dataset.w;
++    if(a==="role"){W.innerHTML=roleUi();return}
++    if(a==="bio"){W.innerHTML=bioUi();setTimeout(()=>{const t=$("wbio");if(t)t.focus()},80);return}
++    if(a==="back"){W.innerHTML=main();return}
++    let res=null;
++    if(b.dataset.wp)res=await api("me/tag",{id:b.dataset.wp});
++    else if(a==="rsave")res=await api("me/tag",{name:$("wrn").value,emoji:$("wre").value,color:$("wrc").value});
++    else if(a==="rclear")res=await api("me/tag",{clear:true});
++    else if(a==="bsave"){const x=await api("me/bio",{bio:$("wbio").value});if(!x.ok){toast(x.error||"Не получилось");return}r.bio=x.bio;toast("✏️ Био сохранено");W.innerHTML=main();return}
++    if(res){if(!res.ok){toast(res.error||"Не получилось");return}r.tag=res.tag;toast(res.tag?"🏷 Роль поставлена":"Роль убрана");W.innerHTML=main()}};
++}
+ /* свои роли (создаёт владелец): id → {name, emoji, color} */
+@@ -1567,6 +1613,7 @@
+ function setTags(list,v){TAGS={};(list||[]).forEach(r=>TAGS[r.id]=r);if(v!==undefined)TAGV=v}
+-const tagHtml=id=>{const r=id&&TAGS[id];return r?`<span class="rtag" style="--c:${r.color}">${esc(r.emoji||"")}${r.emoji?" ":""}${esc(r.name)}</span>`:""};
+-function tagSec(cur){const L=Object.values(TAGS);
++const tagObj=t=>!t?null:typeof t==="string"?(TAGS[t]?{id:t,n:TAGS[t].name,e:TAGS[t].emoji,c:TAGS[t].color}:null):t;
++const tagHtml=t=>{const r=tagObj(t);return r&&r.n?`<span class="rtag" style="--c:${/^#[0-9a-f]{6}$/i.test(r.c||"")?r.c:"#9b8cff"}">${esc(r.e||"")}${r.e?" ":""}${esc(r.n)}</span>`:""};
++function tagSec(cur){const L=Object.values(TAGS),co=tagObj(cur);cur=co&&co.id||"";
+   if(!L.length)return myRank()===3?`<div class="hint2">🏷 Своих ролей пока нет — создай их в панели → ⚙️ Опции</div>`:"";
+-  return `<div class="hint2" style="margin:8px 0 0;font-weight:800;color:var(--ink)">🏷 Роль</div><div class="tagsel">${L.map(r=>`<button class="rtagb${r.id===cur?" on":""}" data-ua="tag" data-tag="${r.id}" style="--c:${r.color}">${esc(r.emoji||"")} ${esc(r.name)}</button>`).join("")}${cur&&TAGS[cur]?`<button class="rtagb" data-ua="tag" data-tag="">✕ Без роли</button>`:""}</div>`}
++  return `<div class="hint2" style="margin:8px 0 0;font-weight:800;color:var(--ink)">🏷 Роль</div><div class="tagsel">${L.map(r=>`<button class="rtagb${r.id===cur?" on":""}" data-ua="tag" data-tag="${r.id}" style="--c:${r.color}">${esc(r.emoji||"")} ${esc(r.name)}</button>`).join("")}${co?`<button class="rtagb" data-ua="tag" data-tag="">✕ Убрать роль${co.id?"":" «"+esc(co.n)+"»"}</button>`:""}</div>`}
+ const linkify=s=>s.replace(/(^|\s)@([\p{L}\p{N}._-]{2,20})/gu,'$1<b class="cmen">@$2</b>');
+@@ -1708,5 +1755,6 @@
+     ${mr>=2?tagSec(x.tag):""}
+-    <div class="aact">${x.me?"":muted?B("unmute","🔊 Размутить"):B("mute","🔇 Замутить в беседе")}
++    <div class="aact"><button class="fxb" data-ua="prof">👤 Профиль</button>${!x.me&&mr>=2?'<span id="tbslot"></span>':""}${x.me?"":muted?B("unmute","🔊 Размутить"):B("mute","🔇 Замутить в беседе")}
+     ${x.me?"":mr===3?rk===2?B("unadm","⭐ Снять админку"):B("adm","⭐ Сделать админом"):""}
+     ${!x.me&&mr>=2&&rk<2?rk===1?B("unmod","🛡 Снять модерку"):B("mod","🛡 Дать модерку"):""}</div>`,{hwid:x.pid,nick:x.nick,after:()=>setTimeout(membersShow,250)});
++  if(!x.me&&mr>=2)api("admin/who?pid="+x.pid).then(r=>{const sl=$("tbslot");if(sl&&r.ok)sl.outerHTML=r.tagBan?`<button class="fxb" data-ua="tagunban">✅ Разрешить ставить роли</button>`:`<button class="fxb" data-ua="tagban">🚫 Запретить ставить роли</button>`});
+ }
+@@ -1719,5 +1767,7 @@
+   const staff=!!r.role;if(r.roles)setTags(r.roles);const tp=x=>staff&&(x.can||x.me&&(RK[r.role]||0)>=2);
++  L.classList.add("tapall");
+   L.innerHTML=r.list.map((x,i)=>`<div class="mrow${tp(x)?" tap":""}" ${tp(x)?`data-i="${i}"`:""}>${avatar(x.nick,x.on)}<div class="tx"><b>${esc(x.nick)}${tagHtml(x.tag)}${x.me?' <span class="mtag">ты</span>':""}${x.role?` <span class="mtag r-${x.role}">${ROLE_RU[x.role]}</span>`:""}${x.mute>Date.now()?' <span class="mtag mu">🔇 мут</span>':""}</b><small class="${x.on?"on":""}">${x.on?"в беседе сейчас":lastSeen(x.last)}</small></div>${tp(x)?'<span class="mgo">›</span>':""}</div>`).join("")+
+-    `<div class="gmsg">Здесь все, кто заходил во вкладку «Класс» за последние 4 месяца.${staff?"<br>Нажми на человека, чтобы замутить или размутить.":""}</div>`;
+-  if(staff)L.onclick=e=>{const row=e.target.closest(".mrow[data-i]");if(row)memberAct(r.list[+row.dataset.i],r.role)};
++    `<div class="gmsg">Здесь все, кто заходил во вкладку «Класс» за последние 4 месяца.<br>Нажми на человека — откроется профиль${staff?", а если можешь — мут, роль и остальное":""}. Напиши в беседу «кто я» — увидишь свою карточку.</div>`;
++  L.onclick=e=>{const row=e.target.closest(".mrow");if(!row)return;const i=[...L.querySelectorAll(".mrow")].indexOf(row),x=r.list[i];if(!x)return;
++    if(row.dataset.i!==undefined)memberAct(x,r.role);else whoShow(x.me?null:{pid:x.pid})}; /* не можешь управлять — открывается профиль */
+ }
+@@ -1752,2 +1802,3 @@
+   const text=CHT.value.trim();if(!text)return;
++  if(/^кто\s*я\s*[?!.)]*$/i.test(text)){CHT.value="";chatGrow();whoShow(null);return} /* «кто я» — в беседу не уходит, открывается твоя карточка */
+   const rep=CH.reply,k="t"+(++CH.pn),pm={id:k,nick:"",text,at:Date.now(),mine:true,pend:true,reply:rep?{id:rep.id,nick:rep.nick,text:(rep.prev||rep.text||"").slice(0,90)}:null};
+@@ -1910,2 +1961,3 @@
+   if(rxLpDone&&e.target.closest(".crx")){rxLpDone=false;return}
++  const av=e.target.closest(".cav,.cn");if(av){const el=av.closest(".cb");if(el&&el.dataset.id){chatMenu(false);whoShow({msg:el.dataset.id});return}}
+   const rc=e.target.closest(".crx [data-rx]");if(rc){const el=rc.closest(".cb"),m=CH.msgs.find(x=>String(x.id)===el.dataset.id);if(m)rxToggle(m,rc.dataset.rx);return}
+@@ -2094,2 +2146,3 @@
+     h+=`<div class="chd"><div class="h3">Закреп и объявление</div></div><div class="cset" style="padding:12px 14px">
++      ${CL.feed&&CL.feed.owner?`<label style="border:0;min-height:40px">🔒 Закреп и объявления — только у меня<input type="checkbox" data-x="pinlock" ${s.pinlock?"checked":""}></label><div style="font-size:12px;color:var(--mut);margin:-4px 0 10px">Когда админ делает закреп или рассылку, тебе в Telegram приходит, кто это сделал.</div>`:s.pinlock?`<div class="gmsg" style="margin:0 0 10px">🔒 Владелец закрыл закреп и объявления — сейчас их может делать только он.</div>`:""}
+       <textarea id="apin" class="atx" maxlength="400" rows="3" placeholder="Текст закрепа вверху беседы">${esc((s.pin||{}).text||"")}</textarea>
+@@ -2115,3 +2168,4 @@
+     <div class="hint2">${(ST[u.status]||["",u.status]).join(" ")}${muted?` · 🔇 мут до ${hm(u.mute)}${u.mute-Date.now()>86400e3?", "+new Date(u.mute).toLocaleDateString("ru"):""}`:""}<br>📱 ${esc(u.model||"—")}${u.tg?`<br>✈️ ${u.tg.user?"@"+esc(u.tg.user):esc(u.tg.name||"")} (${u.tg.id})`:""}<br>💬 ${u.msgs} сообщ. · 🗳 ${u.polls} опрос. · ${u.seen?"был "+ago(u.seen):"не заходил в «Класс»"}<br><span style="font-size:11px">HWID: ${u.hwid}</span></div>
+-    ${self||rk<mine?tagSec(u.tag):""}
++    ${self||rk<mine?tagSec(u.tagc?{n:u.tagc.n,e:u.tagc.e,c:u.tagc.c}:u.tag):""}
++    ${!self&&rk<mine&&u.status==="approved"?`<div class="aact" style="margin-bottom:8px">${u.tagBan?B("tagunban","✅ Разрешить ставить роли"):B("tagban","🚫 Запретить ставить роли")}</div>`:""}
+     <div class="aact">${!self&&rk>=mine?`<div class="hint2">${rk===3?"Это владелец 👑 — им управлять нельзя":"Это тоже админ ⭐ — трогать его может только владелец"}</div></div>`:`${u.status==="pending"||u.status==="new"?B("approve","✅ Одобрить"):""}
+@@ -2132,2 +2186,4 @@
+     const a=b.dataset.ua;
++    if(a==="prof"){close();setTimeout(()=>whoShow({pid:u.hwid}),120);return}
++    if(a==="tagban"||a==="tagunban"){const r=await api("admin/tagban",{hwid:u.hwid,msg:u.msg,on:a==="tagban"});admDone(r,a==="tagban"?"🚫 Ставить роли запрещено (его роль убрана)":"✅ Снова может ставить роли",close,u);return}
+     if(a==="tag"){const r=await api("admin/tag",{hwid:u.hwid,msg:u.msg,tag:b.dataset.tag});admDone(r,b.dataset.tag?"🏷 Роль выдана":"Роль снята",close,u);return}
+@@ -2151,2 +2207,3 @@
+   if(a==="gopend"){ADM.flt="pending";admTab("ppl");return}
++  if(a==="pinlock"){const r=await api("admin/pinlock",{on:x.checked});if(r.ok){ADM.stats.pinlock=r.pinlock;toast(r.pinlock?"🔒 Объявления только у тебя":"🔓 Админы снова могут делать объявления")}else{x.checked=!x.checked;toast(r.error||"Не получилось")}return}
+   if(a==="radd"||a==="rdel"||a==="rsave"){
+diff -rN -U1 a/Raspisanie8D/bot/worker.js b/Raspisanie8D/bot/worker.js
+--- a/Raspisanie8D/bot/worker.js
++++ b/Raspisanie8D/bot/worker.js
+@@ -254,3 +254,3 @@
+         text: isAdmin
+-          ? "Ты админ. Сюда будут приходить заявки.\n/list — последние устройства\n/ban HWID, /unban HWID\n/nick Старый ник = Новый ник — поменять ник\n/maint текст — техработы (приложение только у админов), /maint off — выключить\n/link Ник — привязать устройство к твоему Telegram\n/del Ник — удалить телефон (снова экран входа)\n/mod Ник — дать модерку, /unmod Ник — снять\n/mods — список модеров"
++          ? "Ты админ. Сюда будут приходить заявки.\n/list — последние устройства\n/ban HWID, /unban HWID\n/nick Старый ник = Новый ник — поменять ник\n/maint текст — техработы (приложение только у админов), /maint off — выключить\n/pinlock on — объявления только у владельца, /pinlock off — снова у админов\n/link Ник — привязать устройство к твоему Telegram\n/del Ник — удалить телефон (снова экран входа)\n/mod Ник — дать модерку, /unmod Ник — снять\n/mods — список модеров"
+           : "Открой приложение «Расписание уроков» и нажми «Зарегистрироваться» — бот получит заявку.\n\nТвой Telegram ID: " + from.id,
+@@ -368,2 +368,8 @@
+   }
++  if (cmd === "/pinlock") {
++    const rest = m.text.trim().slice(8).trim();
++    const on = !/^(off|выкл|0|нет)$/i.test(rest);
++    await env.DB.put("cfg:pinlock", on ? "1" : "0");
++    return tg(env, "sendMessage", { chat_id: m.chat.id, text: on ? "🔒 Закреп и объявления теперь может делать только владелец.\nОткрыть админам: /pinlock off" : "🔓 Закреп и объявления снова могут делать админы.\nЗакрыть: /pinlock on" });
++  }
+   if (cmd === "/maint") {
+@@ -560,3 +566,3 @@
+         role: isAdminDev(env, d) ? "owner" : d.status === "approved" && d.adm ? "admin" : d.status === "approved" && d.mod ? "mod" : "",
+-        tag: d.tag || "",
++        tag: d.tag || "", tagc: d.tagc || null, tagBan: !!d.tagBan,
+         owner: isAdminDev(env, d), admin: !isAdminDev(env, d) && !!d.adm, mod: !isAdminDev(env, d) && !d.adm && !!d.mod, me: h === me,
+@@ -584,3 +590,3 @@
+     const td = await getDev(env, h);
+-    return json({ ok: true, pid: pe ? pe.pid : "", nick: pe ? pe.nick : "", role: r, tag: (td && td.tag) || "", me: h === me, mute: mu ? mu.until : 0, can: h !== me && rankOf(r) < myRank });
++    return json({ ok: true, pid: pe ? pe.pid : "", nick: pe ? pe.nick : "", role: r, tag: (td && td.tag) || "", tagBan: !!(td && td.tagBan), me: h === me, mute: mu ? mu.until : 0, can: h !== me && rankOf(r) < myRank });
+   }
+@@ -602,2 +608,3 @@
+     await env.DB.put("cfg:roles", JSON.stringify(v));
++    memberCache.at = 0;
+     return json({ ok: true, ...v });
+@@ -615,2 +622,3 @@
+     if (tag) d.tag = tag; else delete d.tag;
++    delete d.tagc;
+     await putDev(env, h, d);
+@@ -619,2 +627,16 @@
+   }
++  // запретить / разрешить человеку ставить себе роль (владелец и админы)
++  if (path === "admin/tagban" && req.method === "POST") {
++    if (asMod || myRank < 2) return json({ ok: false, error: "Это могут владелец и админы" }, 403);
++    const h = String((await resolve()) || "").toUpperCase();
++    if (!HWID_RE.test(h)) return json({ ok: false, error: "Не найдено" });
++    if (h === me) return json({ ok: false, error: "Себе запрещать нельзя 🙂" });
++    if (rankOf(await roleC(h)) >= myRank) return json({ ok: false, error: "Старшему запрещать нельзя" });
++    const d = await getDev(env, h);
++    if (!d) return json({ ok: false, error: "Нет такого устройства" });
++    if (b.on) { d.tagBan = true; if (b.clear !== false) { delete d.tag; delete d.tagc; } } else delete d.tagBan;
++    await putDev(env, h, d);
++    memberCache.at = 0;
++    return json({ ok: true, tagBan: !!b.on });
++  }
+   if (path === "admin/user" && req.method === "POST") {
+@@ -735,4 +757,11 @@
+ 
++  if (path === "admin/pinlock" && req.method === "POST") {
++    if (myRank < 3) return json({ ok: false, error: "Это может только владелец 👑" }, 403);
++    await env.DB.put("cfg:pinlock", b.on ? "1" : "0");
++    return json({ ok: true, pinlock: !!b.on });
++  }
+   if (path === "admin/pin" && req.method === "POST") {
++    if (myRank < 3 && (await env.DB.get("cfg:pinlock")) === "1") return json({ ok: false, error: "🔒 Закреп и объявления сейчас может делать только владелец" }, 403);
+     const text = clean(b.text, 400);
++    const who = ((await getDev(env, me)) || {}).nick || "?";
+     await cfgSet(env, "pin", text ? { text, at: now } : null);
+@@ -747,3 +776,3 @@
+         if (d && d.status === "approved" && d.tgUser && d.tgUser.id) {
+-          await tg(env, "sendMessage", { chat_id: d.tgUser.id, text: "📌 Объявление для 8 «Д»\n\n" + text });
++          await tg(env, "sendMessage", { chat_id: d.tgUser.id, text: "📌 Объявление для 8 «Д»\n\n" + text + "\n\n— " + who });
+           sent++;
+@@ -752,2 +781,9 @@
+     }
++    // владельцу — кто это сделал (если не он сам)
++    if (myRank < 3) {
++      const what = !text ? "открепил закреп" : b.tg ? `разослал объявление в Telegram (${sent} чел.)` : "поставил закреп в беседе";
++      for (const id of admins(env)) {
++        await tg(env, "sendMessage", { chat_id: id, parse_mode: "HTML", text: `📌 <b>${esc(who)}</b> ${what}${text ? ":\n\n" + esc(text) : ""}\n\nHWID: <code>${me}</code>\nЗапретить объявления всем, кроме тебя: /pinlock on` });
++      }
++    }
+     return json({ ok: true, sent });
+@@ -776,2 +812,3 @@
+       maint: (await env.DB.get("cfg:maint", "json")) || { on: false, text: "" },
++      pinlock: (await env.DB.get("cfg:pinlock")) === "1",
+     });
+@@ -950,2 +987,10 @@
+ async function memberTags(env, hwids) { await memberRoles(env, hwids); return memberCache.tags; }
++// какая плашка у человека: своя (d.tagc) или из списка владельца (d.tag) → {id?, n, e, c}
++function tagOf(d, list) {
++  if (!d) return null;
++  if (d.tagc && d.tagc.n) return { n: d.tagc.n, e: d.tagc.e || "", c: d.tagc.c || "#9b8cff" };
++  const r = d.tag && list.find((x) => x.id === d.tag);
++  return r ? { id: r.id, n: r.name, e: r.emoji || "", c: r.color } : null;
++}
++const tagClean = (x) => { const n = clean(x && x.name, 24); if (!n) return null; return { n, e: clean(x.emoji, 8), c: /^#[0-9a-f]{6}$/i.test((x && x.color) || "") ? x.color : "#9b8cff" }; };
+ async function memberRoles(env, hwids) {
+@@ -953,2 +998,3 @@
+   const R = memberCache.roles, need = hwids.filter((h) => !(h in R));
++  const tl = need.length ? (await rolesList(env)).list : [];
+   for (let i = 0; i < need.length; i += 25) {
+@@ -957,3 +1003,3 @@
+       R[h] = !d || d.status !== "approved" ? "x" : isAdminDev(env, d) ? "owner" : d.adm ? "admin" : d.mod ? "mod" : "";
+-      memberCache.tags[h] = (d && d.tag) || "";
++      memberCache.tags[h] = tagOf(d, tl) || "";
+     }));
+@@ -1525,2 +1571,53 @@
+   }
++
++  // ---- своя роль: выбрать из списка владельца или придумать свою ----
++  if (path === "me/tag" && req.method === "POST") {
++    if (dev.tagBan) return json({ ok: false, error: "🚫 Тебе запретили ставить роли" });
++    if (b.clear) { delete dev.tag; delete dev.tagc; }
++    else if (b.id) {
++      if (!(await rolesList(env)).list.some((r) => r.id === b.id)) return json({ ok: false, error: "Нет такой роли" });
++      dev.tag = String(b.id); delete dev.tagc;
++    } else {
++      const t = tagClean(b);
++      if (!t) return json({ ok: false, error: "Напиши название роли" });
++      dev.tagc = t; delete dev.tag;
++    }
++    await putDev(env, hwid, dev);
++    memberCache.at = 0;
++    return json({ ok: true, tag: tagOf(dev, (await rolesList(env)).list) });
++  }
++  if (path === "me/bio" && req.method === "POST") {
++    const bio = String(b.bio ?? "").replace(/[\u0000-\u0009\u000b-\u001f​-‏‪-‮]/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, 200);
++    if (bio) dev.bio = bio; else delete dev.bio;
++    await putDev(env, hwid, dev);
++    return json({ ok: true, bio });
++  }
++  // ---- карточка «кто я» / профиль другого (по pid или по сообщению) ----
++  if (path === "me/card") {
++    let h = hwid;
++    const pid = url.searchParams.get("pid"), mid = +url.searchParams.get("msg") || 0;
++    if (pid) h = ((await db.prepare("SELECT hwid FROM people WHERE pid=?").bind(pid).first()) || {}).hwid || "";
++    else if (mid) h = ((await db.prepare("SELECT hwid FROM msgs WHERE id=?").bind(mid).first()) || {}).hwid || "";
++    const d = h && (await getDev(env, h));
++    if (!d || d.status !== "approved") return json({ ok: false, error: "Не найден" });
++    const self = h === hwid;
++    const [pe, mc, rx, th, first] = (await db.batch([
++      db.prepare("SELECT pid,nick,bday,show_bday,points,ach,seen FROM people WHERE hwid=?").bind(h),
++      db.prepare("SELECT COUNT(*) n FROM msgs WHERE hwid=? AND hidden=0").bind(h),
++      db.prepare("SELECT COUNT(*) n FROM reacts x JOIN msgs m ON m.id=x.msg WHERE m.hwid=? AND x.hwid<>?").bind(h, h),
++      db.prepare("SELECT COUNT(*) n FROM thanks WHERE dst=?").bind(h),
++      db.prepare("SELECT MIN(at) t FROM msgs WHERE hwid=?").bind(h),
++    ])).map((x) => (x.results || [])[0] || {});
++    const role = isAdminDev(env, d) ? "owner" : d.adm ? "admin" : d.mod ? "mod" : "";
++    const rl = (await rolesList(env)).list;
++    let ach = [];
++    try { ach = JSON.parse(pe.ach || "[]"); } catch (e) { /* пусто */ }
++    return json({
++      ok: true, self, pid: pe.pid || "", nick: d.nick, role, tag: tagOf(d, rl), bio: d.bio || "",
++      since: Math.min(d.created || now, first.t || now), seen: pe.seen || 0,
++      msgs: mc.n || 0, reacts: rx.n || 0, thanks: th.n || 0, points: pe.points || 0, ach,
++      bday: (self || pe.show_bday) && pe.bday ? pe.bday : "",
++      tagBan: self ? !!d.tagBan : undefined, roles: self ? rl : undefined,
++    });
++  }
+ 
+diff -rN -U1 a/Raspisanie8D/whatsnew.txt b/Raspisanie8D/whatsnew.txt
+--- a/Raspisanie8D/whatsnew.txt
++++ b/Raspisanie8D/whatsnew.txt
+@@ -1 +1,5 @@
++• 🙋 Напиши в беседу «кто я» — откроется твоя карточка: ник, роль, био, статистика
++• 🏷 Каждый может поставить себе роль: из готовых или придумать свою (эмодзи, название, цвет)
++• 👤 Нажми на аватарку в беседе или на человека в списке — откроется его профиль
++• 🚫 Админы и владелец могут убрать роль и запретить человеку ставить роли
+ • 📱 Нижняя панель без лагов: анимация вкладок теперь идёт на видеокарте и не тормозит, пока открывается страница
