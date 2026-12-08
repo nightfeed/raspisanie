@@ -1,4 +1,5 @@
 name: Libs for local compile check
+# rerun: coil
 
 on:
   workflow_dispatch:

@@ -1,0 +1,8 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -64,0 +65,4 @@
++    // Картинки, GIF и стикеры в беседе
++    implementation("io.coil-kt.coil3:coil-compose:3.2.0")
++    implementation("io.coil-kt.coil3:coil-network-okhttp:3.2.0")
++    implementation("io.coil-kt.coil3:coil-gif:3.2.0")
