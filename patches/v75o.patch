@@ -1,0 +1,19 @@
+diff -rN -U0 a/overlay/app/src/main/assets/ai.css b/overlay/app/src/main/assets/ai.css
+--- a/overlay/app/src/main/assets/ai.css
++++ b/overlay/app/src/main/assets/ai.css
+@@ -3,0 +4,3 @@
++.ai.gone{display:none!important}
++/* на плитке «Класс» шар не крутится — постоянная анимация с размытием грузила видеокарту */
++.dv-av .ai-orb::before{animation:none}
+diff -rN -U0 a/overlay/app/src/main/assets/ai.js b/overlay/app/src/main/assets/ai.js
+--- a/overlay/app/src/main/assets/ai.js
++++ b/overlay/app/src/main/assets/ai.js
+@@ -3 +3 @@
+-document.body.insertAdjacentHTML("beforeend",`<div id="ai" class="ai" hidden>
++document.body.insertAdjacentHTML("beforeend",`<div id="ai" class="ai gone" hidden>
+@@ -278 +278 @@
+-  AI.open=true;$a("ai").hidden=false;render();
++  AI.open=true;clearTimeout(AI.goneT);const el=$a("ai");el.classList.remove("gone");void el.offsetWidth;el.hidden=false;render();
+@@ -280 +280 @@
+-function aiClose(){closeSheet();closeDrawer();AI.open=false;$a("ai").hidden=true;try{document.activeElement.blur()}catch(e){}}
++function aiClose(){closeSheet();closeDrawer();AI.open=false;$a("ai").hidden=true;clearTimeout(AI.goneT);AI.goneT=setTimeout(()=>{if(!AI.open)$a("ai").classList.add("gone")},300); /* закрытый чат совсем убираем со страницы: его анимации больше не крутятся */try{document.activeElement.blur()}catch(e){}}
