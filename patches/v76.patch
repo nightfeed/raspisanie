@@ -1,0 +1,57 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -13,2 +13,2 @@
+-        versionCode = 81
+-        versionName = "8.1"
++        versionCode = 82
++        versionName = "8.2"
+diff -rN -U0 a/app/src/main/assets/index.html b/app/src/main/assets/index.html
+--- a/app/src/main/assets/index.html
++++ b/app/src/main/assets/index.html
+@@ -1134,0 +1135,2 @@
++/* уроки на день считаются раз в день, а не каждую секунду (таймер на «Уроках» звал это постоянно) */
++let LF_SY=null,LF_C=new Map();
+@@ -1135,0 +1138,6 @@
++  if(LF_SY!==SY){LF_SY=SY;LF_C.clear()}
++  const key=iso(d);let r=LF_C.get(key);
++  if(!r){r=lessonsFor0(d);if(LF_C.size>60)LF_C.clear();LF_C.set(key,r)}
++  return r;
++}
++function lessonsFor0(d){
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/MainActivity.java b/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
+--- a/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
++++ b/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
+@@ -95,0 +96,3 @@
++        @JavascriptInterface
++        public void aiRelease() { LocalAi.get(MainActivity.this).release(); }
++
+@@ -490 +493,2 @@
+-        android.webkit.CookieManager.getInstance().flush(); // вход в BilimClass — на диск
++        // flush кук тут больше не делаем: запись на диск в главном потоке давала пролаг при выходе
++        // из приложения (вход в BilimClass сохраняет BilimActivity сама).
+@@ -682,0 +687,12 @@
++    }
++
++    @Override
++    protected void onStop() {
++        super.onStop();
++        LocalAi.get(this).release(); // свернули — модель ассистента не держим в памяти
++    }
++
++    @Override
++    public void onTrimMemory(int level) {
++        super.onTrimMemory(level);
++        if (level >= TRIM_MEMORY_RUNNING_LOW) LocalAi.get(this).release();
+diff -rN -U0 a/whatsnew.txt b/whatsnew.txt
+--- a/whatsnew.txt
++++ b/whatsnew.txt
+@@ -1,3 +1,5 @@
+-Версия 8.1
+-• Исправлено: белые куски при свайпе «назад» из беседы и подтормаживание при смене вкладок
+-• Шар ассистента на экране «Класс» больше не нагружает телефон
++Версия 8.2
++• Приложение больше не тормозит из-за ассистента: модель грузится только когда ты отправил вопрос и выгружается из памяти, когда ассистент закрыт или приложение свёрнуто
++• Печатать в ассистенте теперь плавно
++• Нет пролага при выходе из приложения
++• Расписание считается раз в день, а не каждую секунду — меньше нагрузки на слабых телефонах

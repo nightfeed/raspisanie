@@ -1,0 +1,60 @@
+diff -rN -U0 a/overlay/app/src/main/assets/ai.css b/overlay/app/src/main/assets/ai.css
+--- a/overlay/app/src/main/assets/ai.css
++++ b/overlay/app/src/main/assets/ai.css
+@@ -94 +94 @@
+-.ai-orb.big::before{filter:blur(6px)}
++.ai-orb.big::before{filter:none;animation-duration:16s} /* без размытия: большое размытие каждый кадр грузило видеокарту */
+diff -rN -U0 a/overlay/app/src/main/assets/ai.js b/overlay/app/src/main/assets/ai.js
+--- a/overlay/app/src/main/assets/ai.js
++++ b/overlay/app/src/main/assets/ai.js
+@@ -113 +113 @@
+-function newChat(){stop();storeCur();AI.turn=-1;AI.msgs=[];AI.cur=null;AI.gen=false;AI.need=true;AI.cid="";render();prep()}
++function newChat(){stop();storeCur();AI.turn=-1;AI.msgs=[];AI.cur=null;AI.gen=false;AI.need=true;AI.cid="";render()}
+@@ -117 +117 @@
+-  AI.msgs=(c.msgs||[]).map(m=>Object.assign({},m));AI.need=true;render();prep();
++  AI.msgs=(c.msgs||[]).map(m=>Object.assign({},m));AI.need=true;render();
+@@ -123 +123 @@
+-    CHATS=CHATS.filter(x=>x.id!==t.dataset.del);saveChats();if(AI.cid===t.dataset.del){AI.cid="";AI.msgs=[];AI.need=true;render();prep()}drawList();return}
++    CHATS=CHATS.filter(x=>x.id!==t.dataset.del);saveChats();if(AI.cid===t.dataset.del){AI.cid="";AI.msgs=[];AI.need=true;render()}drawList();return}
+@@ -191,2 +191,6 @@
+-  if(AI.gen){b.disabled=false;b.innerHTML=I_STOP;b.setAttribute("aria-label","Стоп");return}
+-  b.innerHTML=I_UP;b.setAttribute("aria-label","Отправить");b.disabled=!v;
++  /* при наборе текста меняем только disabled — иконки перерисовываем лишь когда что-то поменялось */
++  const k=(AI.gen?"g":"s")+AI.eff;
++  if(AI.gen)b.disabled=false;else b.disabled=!v;
++  if(b._k===k)return;b._k=k;
++  if(AI.gen){b.innerHTML=I_STOP;b.setAttribute("aria-label","Стоп");return}
++  b.innerHTML=I_UP;b.setAttribute("aria-label","Отправить");
+@@ -195 +199 @@
+-function grow(){const t=$a("aiin");t.style.height="auto";t.style.height=Math.min(160,t.scrollHeight)+"px";btn()}
++function grow(){const t=$a("aiin"),hh=t.scrollHeight;if(hh!==t._h||!t.value){t._h=hh;t.style.height="auto";t.style.height=Math.min(160,t.scrollHeight)+"px";t._h=t.scrollHeight}btn()}
+@@ -217 +221 @@
+-    case"dlend":AI.dl=null;st();if(e.ok){tst("Модель скачана");AI.need=true;prep()}else if(e.err&&e.err!=="stopped")tst("Не скачалось: "+e.err);
++    case"dlend":AI.dl=null;st();if(e.ok){tst("Модель скачана");AI.need=true}else if(e.err&&e.err!=="stopped")tst("Не скачалось: "+e.err);
+@@ -219 +223 @@
+-    case"state":st();if(AI.open){if(AI.sheet==="models")sheetModels();render()}break;
++    case"state":st();if(AI.st&&!AI.st.loaded)AI.need=true;if(AI.open){if(AI.sheet==="models")sheetModels();render()}break;
+@@ -253 +257 @@
+-  if(t.dataset.sel){AIB.aiSelect(t.dataset.sel);AI.need=true;sheetModels();render();prep();return}
++  if(t.dataset.sel){AIB.aiSelect(t.dataset.sel);AI.need=true;sheetModels();render();return}
+@@ -277 +281 @@
+-  if(AIB){st();if(AI.st&&AI.st.dl)AI.dl=AI.st.dl;prep()}
++  if(AIB){st();if(AI.st&&AI.st.dl)AI.dl=AI.st.dl}clearTimeout(AI.relT);
+@@ -280 +284,3 @@
+-function aiClose(){closeSheet();closeDrawer();AI.open=false;$a("ai").hidden=true;clearTimeout(AI.goneT);AI.goneT=setTimeout(()=>{if(!AI.open)$a("ai").classList.add("gone")},300); /* закрытый чат совсем убираем со страницы: его анимации больше не крутятся */try{document.activeElement.blur()}catch(e){}}
++function aiClose(){closeSheet();closeDrawer();AI.open=false;$a("ai").hidden=true;clearTimeout(AI.goneT);AI.goneT=setTimeout(()=>{if(!AI.open)$a("ai").classList.add("gone")},300);
++  /* закрыли ассистента — через 20 с выгружаем модель из памяти (если не вернулись) */
++  clearTimeout(AI.relT);AI.relT=setTimeout(()=>{if(!AI.open&&!AI.gen&&AIB&&typeof AIB.aiRelease==="function"){AIB.aiRelease();AI.need=true}},20000); /* закрытый чат совсем убираем со страницы: его анимации больше не крутятся */try{document.activeElement.blur()}catch(e){}}
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/LocalAi.java b/overlay/app/src/main/java/kz/school/raspisanie8d/LocalAi.java
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/LocalAi.java
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/LocalAi.java
+@@ -329 +329 @@
+-            if (engine != null || haveSelected()) ensureConv();
++            if (engine != null) ensureConv(); // модель грузится только когда реально спросили
+@@ -412,0 +413,6 @@
++    }
++
++    /** Выгрузить модель из памяти (ассистент закрыт или приложение свёрнуто): 1–2 ГБ в памяти
++     *  тормозили весь телефон — и само приложение, и выход на рабочий стол. */
++    public void release() {
++        work.execute(() -> { if (!busy) { unload(); emit(ev("state")); } });
