@@ -1,0 +1,148 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -2,0 +3,2 @@
++    id("org.jetbrains.kotlin.android")
++    id("org.jetbrains.kotlin.plugin.compose")
+@@ -13,2 +15,2 @@
+-        versionCode = 82
+-        versionName = "8.2"
++        versionCode = 90
++        versionName = "9.0"
+@@ -36,0 +39,10 @@
++
++    buildFeatures {
++        compose = true
++    }
++}
++
++kotlin {
++    compilerOptions {
++        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
++    }
+@@ -45,0 +58,7 @@
++    // Нативный интерфейс: Jetpack Compose
++    implementation(platform("androidx.compose:compose-bom:2025.06.00"))
++    implementation("androidx.compose.ui:ui")
++    implementation("androidx.compose.foundation:foundation")
++    implementation("androidx.compose.material3:material3")
++    implementation("androidx.compose.material:material-icons-core")
++    implementation("androidx.activity:activity-compose:1.10.1")
+diff -rN -U0 a/app/src/main/assets/index.html b/app/src/main/assets/index.html
+--- a/app/src/main/assets/index.html
++++ b/app/src/main/assets/index.html
+@@ -934 +934,6 @@
+-const openSheet=o=>{document.body.classList.toggle("open",o);o?fxHold(1e9):fxFree();if(o)renderSheet()};
++/* нативные разделы (Уроки и оценки на Compose): страница показывается поверх них только для своих окон */
++window.__natBack=null;
++function natOff(){try{if(bridge&&typeof bridge.nativeCur==="function"){const n=bridge.nativeCur();if(n>=0){window.__natBack=n;bridge.nativeOff()}}}catch(e){}}
++function natBack(){const n=window.__natBack;window.__natBack=null;if(n!=null&&n>=0&&bridge&&bridge.nativeTab)setTimeout(()=>{try{bridge.nativeTab(n)}catch(e){}},180)}
++window.nativeSettings=()=>openSheet(true);
++const openSheet=o=>{if(o)natOff();else if(window.__natBack!=null&&!document.body.classList.contains("uopen"))natBack();document.body.classList.toggle("open",o);o?fxHold(1e9):fxFree();if(o)renderSheet()};
+@@ -1449,0 +1455,2 @@
++  /* Уроки, оценки и четверть теперь нативные — их показывает приложение */
++  if((n===0||n===1||n===2)&&bridge&&typeof bridge.nativeTab==="function"){bridge.nativeTab(n);return}
+@@ -2960,0 +2968,3 @@
++window.setTabWeb=n=>setTab(n);
++/* страница спрятана под нативным экраном — не тикаем таймером и не рисуем обои */
++window.natHidden=h=>{if(h){clearInterval(tickT);fxPost({t:"vis",on:false})}else if(!document.hidden){fxPost({t:"vis",on:true});startFx();startTick()}};
+@@ -2962,2 +2972,2 @@
+-  const g=$("gate");
+-  if(st==="approved"){g.hidden=true;clearInterval(gatePoll);return}
++  const g=$("gate");if(st!=="approved")try{if(bridge&&bridge.nativeOff)bridge.nativeOff()}catch(e){}
++  if(st==="approved"){const was=!g.hidden;g.hidden=true;clearInterval(gatePoll);if(was)try{bridge.nativeTab&&bridge.nativeTab(0)}catch(e){}return}
+@@ -3050 +3060 @@
+-const uOpen=o=>document.body.classList.toggle("uopen",o);
++const uOpen=o=>{if(o)natOff();else natBack();document.body.classList.toggle("uopen",o)};
+@@ -3080,0 +3091 @@
++try{if(bridge&&typeof bridge.nativeCur==="function"&&bridge.nativeCur()>=0)natHidden(true)}catch(e){}
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/MainActivity.java b/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
+--- a/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
++++ b/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
+@@ -3 +2,0 @@
+-import android.app.Activity;
+@@ -22 +21 @@
+-public class MainActivity extends Activity {
++public class MainActivity extends androidx.activity.ComponentActivity {
+@@ -98,0 +98,14 @@
++        /* ---------- нативные экраны (Kotlin + Compose) ---------- */
++
++        /** Страница просит открыть раздел, который уже нативный (Уроки, Оценки, Четверть). */
++        @JavascriptInterface
++        public void nativeTab(int n) { runOnUiThread(() -> showNative(n)); }
++
++        /** Странице нужно показаться поверх (настройки, обновление, регистрация). */
++        @JavascriptInterface
++        public void nativeOff() { runOnUiThread(() -> showWebLayer()); }
++
++        /** Какой нативный раздел сейчас открыт, или -1, если показана страница. */
++        @JavascriptInterface
++        public int nativeCur() { return nativeOn ? NativeHost.currentTab() : -1; }
++
+@@ -329,0 +343 @@
++                NativeHost.refresh();
+@@ -334,0 +349,25 @@
++    private volatile boolean nativeOn = false;
++    private volatile int nativeTabNow = 0;
++
++    /** Показать нативный раздел (страница под ним прячется и не рисуется — экономия видеокарты). */
++    private void showNative(int n) {
++        nativeOn = true;
++        nativeTabNow = n;
++        NativeHost.show(n);
++        if (web != null) web.setVisibility(View.INVISIBLE);
++        js("window.natHidden&&natHidden(true)");
++    }
++
++    /** Показать страницу (без смены её раздела). */
++    private void showWebLayer() {
++        nativeOn = false;
++        if (web != null) web.setVisibility(View.VISIBLE);
++        NativeHost.hide();
++        js("window.natHidden&&natHidden(false)");
++    }
++
++    /** Открыть раздел страницы (Класс, Профиль). */
++    private void showWeb(int tab) {
++        showWebLayer();
++        js("window.setTabWeb&&setTabWeb(" + tab + ")");
++    }
+@@ -360,0 +400 @@
++            showWebLayer();
+@@ -388,0 +429,8 @@
++        // Уроки и оценки — нативные (Compose), поверх страницы. Остальное пока на странице.
++        NativeHost.attach(this, root, new NativeHost.Callbacks() {
++            @Override public void showWeb(int tab) { MainActivity.this.showWeb(tab); }
++            @Override public void openSettings(int nativeTab) { js("window.nativeSettings&&nativeSettings()"); }
++            @Override public void openBilim() { startActivity(new android.content.Intent(MainActivity.this, BilimActivity.class)); }
++            @Override public void syncNow() { sync(true); }
++        });
++        if ("chat".equals(launchOpen)) showWebLayer(); else showNative(0);
+@@ -450,0 +499 @@
++                    if (nativeOn) web.setVisibility(View.INVISIBLE);
+@@ -467,0 +517 @@
++        if (nativeOn) { if (NativeHost.currentTab() != 0) showNative(0); else moveTaskToBack(true); return; }
+@@ -675,0 +726 @@
++        NativeHost.refresh();
+@@ -682,0 +734 @@
++        if (nativeOn) { if (NativeHost.currentTab() != 0) showNative(0); else moveTaskToBack(true); return; }
+diff -rN -U0 a/build.gradle.kts b/build.gradle.kts
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -2,0 +3,3 @@
++    // Kotlin + Compose: нативные экраны (Уроки, оценки)
++    id("org.jetbrains.kotlin.android") version "2.3.10" apply false
++    id("org.jetbrains.kotlin.plugin.compose") version "2.3.10" apply false
+diff -rN -U0 a/whatsnew.txt b/whatsnew.txt
+--- a/whatsnew.txt
++++ b/whatsnew.txt
+@@ -1,5 +1,4 @@
+-Версия 8.2
+-• Приложение больше не тормозит из-за ассистента: модель грузится только когда ты отправил вопрос и выгружается из памяти, когда ассистент закрыт или приложение свёрнуто
+-• Печатать в ассистенте теперь плавно
+-• Нет пролага при выходе из приложения
+-• Расписание считается раз в день, а не каждую секунду — меньше нагрузки на слабых телефонах
++Версия 9.0 — переезд на Kotlin + Jetpack Compose
++• «Уроки», «Общие оценки» и «Оценки за четверть» теперь настоящие нативные экраны — открываются мгновенно и не лагают даже на слабых телефонах
++• Пока страница с этими разделами спрятана, она не рисуется и не тратит батарею
++• «Класс», беседа, профиль и ассистент пока на старом движке — переедут следующими
