@@ -1,0 +1,319 @@
+diff -rN -U0 a/Raspisanie8D/app/build.gradle.kts b/Raspisanie8D/app/build.gradle.kts
+--- a/Raspisanie8D/app/build.gradle.kts
++++ b/Raspisanie8D/app/build.gradle.kts
+@@ -13,2 +13,2 @@
+-        versionCode = 62
+-        versionName = "7.0"
++        versionCode = 77
++        versionName = "7.7"
+diff -rN -U0 a/Raspisanie8D/app/src/main/assets/bilim_session.js b/Raspisanie8D/app/src/main/assets/bilim_session.js
+--- a/Raspisanie8D/app/src/main/assets/bilim_session.js
++++ b/Raspisanie8D/app/src/main/assets/bilim_session.js
+@@ -0,0 +1,45 @@
++/*
++ * Вечный вход в BilimClass. Запускается на страницах bilimclass.kz ДО скриптов сайта.
++ * Ничего не отправляет в интернет: образ хранилища (localStorage/sessionStorage) сайта
++ * складывается только в приватные настройки приложения (BcSess) и возвращается при следующем
++ * запуске, чтобы сайт считал ученика уже вошедшим. Пароль нигде не сохраняется — его вводят
++ * на самом сайте. Фейл-сейф: если данные устарели, сайт просто покажет вход, как раньше.
++ */
++(function () {
++  if (window.__bcs) return;
++  window.__bcs = 1;
++  var B = window.BcSess;
++  if (!B) return;
++
++  // 1) ВОССТАНОВЛЕНИЕ: до того, как скрипты сайта прочитали хранилище.
++  try {
++    var snap = B.load();
++    if (snap) {
++      var o = JSON.parse(snap);
++      // localStorage переживает перезапуск сам — не затираем более свежие значения,
++      // дописываем только то, чего сейчас нет.
++      if (o.ls) for (var k in o.ls) {
++        try { if (localStorage.getItem(k) == null) localStorage.setItem(k, o.ls[k]); } catch (e) {}
++      }
++      // sessionStorage при каждом запуске пустой — именно он чаще всего теряет токен,
++      // поэтому возвращаем его полностью.
++      if (o.ss) for (var k2 in o.ss) {
++        try { if (sessionStorage.getItem(k2) == null) sessionStorage.setItem(k2, o.ss[k2]); } catch (e) {}
++      }
++    }
++  } catch (e) {}
++
++  // 2) СОХРАНЕНИЕ: снимок хранилища (там живут токены) кладём в приложение.
++  function save() {
++    try {
++      var ls = {}, ss = {};
++      for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); ls[k] = localStorage.getItem(k); }
++      for (var j = 0; j < sessionStorage.length; j++) { var k2 = sessionStorage.key(j); ss[k2] = sessionStorage.getItem(k2); }
++      B.save(JSON.stringify({ ls: ls, ss: ss, t: Date.now() }));
++    } catch (e) {}
++  }
++  try { window.addEventListener("load", function () { setTimeout(save, 1500); }); } catch (e) {}
++  try { window.addEventListener("pagehide", save); } catch (e) {}
++  try { document.addEventListener("visibilitychange", function () { if (document.hidden) save(); }); } catch (e) {}
++  try { setInterval(save, 15000); } catch (e) {}
++})();
+diff -rN -U0 a/Raspisanie8D/app/src/main/assets/index.html b/Raspisanie8D/app/src/main/assets/index.html
+--- a/Raspisanie8D/app/src/main/assets/index.html
++++ b/Raspisanie8D/app/src/main/assets/index.html
+@@ -715,2 +715,2 @@
+-/* современнее: шапка беседы со стеклом, пузыри с хвостиками */
+-.chh{backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3)}
++/* шапка беседы — сплошной фон (без backdrop-filter: он переблюривался каждый кадр поверх анимированных обоев и тормозил беседу) */
++.chh{background:var(--bg2)}
+@@ -724,0 +725,17 @@
++/* ====== Дизайн «Дневник»: верх экрана «Класс» (scoped .dv-*) ====== */
++.dv-wrap{margin:2px 2px 14px}
++.dv-clk{display:block;width:100%;height:72px;margin:2px 0 12px}
++.dv-now{display:flex;align-items:center;gap:10px;margin:0 2px 16px}
++.dv-pill{border:1.5px solid var(--line);border-radius:999px;padding:5px 12px;font:700 11.5px Manrope,sans-serif;letter-spacing:.07em;color:var(--mut);white-space:nowrap}
++.dv-nt{font-size:13.5px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
++.dv-as{display:flex;width:100%;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:12px 12px 12px 14px;margin-bottom:18px;text-align:left;color:var(--ink);font-family:inherit;cursor:pointer}
++.dv-av{width:46px;height:46px;border-radius:14px;background:#000;border:1px solid var(--line);flex:none}
++.dv-as .dv-mid{flex:1;min-width:0}
++.dv-as .dv-mid b{display:block;font-size:17px;font-weight:700}
++.dv-as .dv-mid span{display:block;font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
++.dv-go{width:42px;height:42px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:20px;font-weight:700;flex:none}
++.dv-caph{display:flex;justify-content:space-between;font:700 11px Manrope,sans-serif;letter-spacing:.09em;color:var(--mut);margin:0 2px 8px}
++.dv-drops{position:relative;height:262px;margin:0 -2px 2px}
++.dv-drop{position:absolute;border-radius:50%;background:radial-gradient(circle at 38% 32%,#fff,#eaeaef 72%,#d7d7dd);color:#141414;display:grid;place-items:center;text-align:center;line-height:1.05;box-shadow:0 0 20px -3px rgba(255,255,255,.22),0 8px 20px -8px #000}
++.dv-drop b{font-size:15px;font-weight:700}
++.dv-drop i{display:block;font-style:normal;font-size:10.5px;font-weight:600;color:#8a8a90;margin-top:2px}
+@@ -941 +958 @@
+-  let cv=null,cx=null,W=0,Hh=0,dpr=1,H=330,k="off",parts=[],shoot=null,touch=null,raf=0,lastF=0,holdU=0,vis=true,red=false;
++  let cv=null,cx=null,W=0,Hh=0,dpr=1,H=330,k="off",parts=[],shoot=null,touch=null,raf=0,lastF=0,holdU=0,vis=true,red=false,minDt=40;
+@@ -965 +982 @@
+-    if(now-lastF<40)return; /* 25 кадров в секунду фону хватает */
++    if(now-lastF<minDt)return; /* фон: 25 к/с обычно, ~15 к/с под беседой — легче композитить */
+@@ -1073 +1090 @@
+-    else if(d.t==="cfg"){k=d.k;H=d.H;W=d.W;Hh=d.Hh;dpr=d.dpr;red=d.reduce;cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr);cx.setTransform(dpr,0,0,dpr,0,0);seed();shoot=null;meteors=[];cx.clearRect(0,0,W,Hh);go()}
++    else if(d.t==="cfg"){k=d.k;H=d.H;W=d.W;Hh=d.Hh;dpr=d.dpr;red=d.reduce;minDt=d.minDt||40;cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr);cx.setTransform(dpr,0,0,dpr,0,0);seed();shoot=null;meteors=[];cx.clearRect(0,0,W,Hh);go()}
+@@ -1097 +1114 @@
+-function startFx(){const k=fxk();cv.style.display=k==="off"?"none":""; /* без эффекта холст убираем совсем — иначе вся страница уходит в отдельный огромный слой и тормозит */size();fxPost({t:"cfg",k,H,W,Hh,dpr,reduce})}
++function startFx(){const k=fxk();cv.style.display=k==="off"?"none":""; /* без эффекта холст убираем совсем — иначе вся страница уходит в отдельный огромный слой и тормозит */size();fxPost({t:"cfg",k,H,W,Hh,dpr,reduce,minDt:chatWallOn()?66:40})}
+@@ -1549,0 +1567,60 @@
++/* ====== Дизайн «Дневник»: часы-матрица, капли предметов, ассистент ====== */
++let dvClkT=0;
++const DVAB={"Иностранный язык":"Ин.яз","История Казахстана":"Ист.Каз","Казахский язык и лит.":"Каз.яз","Русская литература":"Рус.лит","Русский язык":"Рус.яз","Всемирная история":"Ист","Информатика и ИИ":"Инф","Художественный труд":"Труд","Личная безопасность":"ОБЖ","Физкультура":"Физ-ра","География":"Геогр","Биология":"Био","Алгебра":"Алг","Геометрия":"Геом","Физика":"Физ","Химия":"Хим","Классный час":"Класс.час"};
++const dvShort=s=>DVAB[s]||s;
++function dvPl(n){n=Math.abs(n)%100;const n1=n%10;if(n>10&&n<20)return"капель";if(n1>1&&n1<5)return"капли";if(n1===1)return"капля";return"капель"}
++function dvInk(){return(getComputedStyle(document.documentElement).getPropertyValue("--ink").trim())||"#fff"}
++function dvDot(cv,text,dot,gap){
++  const cx=cv.getContext("2d"),W=cv.width,Hh=cv.height,cell=dot+gap;
++  const off=document.createElement("canvas");off.width=W;off.height=Hh;const o=off.getContext("2d");
++  o.fillStyle="#000";o.fillRect(0,0,W,Hh);o.fillStyle="#fff";o.textAlign="center";o.textBaseline="middle";
++  o.font="700 "+Math.floor(Hh*0.84)+"px Manrope, monospace";o.fillText(text,W/2,Hh/2+2);
++  const img=o.getImageData(0,0,W,Hh).data,rows=Math.floor(Hh/cell),cols=Math.floor(W/cell),ink=dvInk();
++  cx.clearRect(0,0,W,Hh);
++  for(let gy=0;gy<rows;gy++)for(let gx=0;gx<cols;gx++){
++    const sx=Math.floor(gx*cell+cell/2),sy=Math.floor(gy*cell+cell/2),on=img[(sy*W+sx)*4]>110;
++    cx.beginPath();cx.arc(gx*cell+cell/2,gy*cell+cell/2,dot/2,0,7);cx.fillStyle=on?ink:"rgba(128,128,128,.13)";cx.fill()}
++}
++function dvNowText(){
++  try{const s=state();
++    if(s.type==="les")return (s.i+1)+" урок · "+s.L[s.i].subject;
++    if(s.type==="brk")return "перемена · дальше "+(s.L[s.i]?s.L[s.i].subject:"");
++    if(s.type==="before")return "скоро первый урок";
++    if(s.type==="done")return "уроки окончены";
++  }catch(e){}
++  return "выходной";
++}
++function dvSubs(){
++  const today=new Date(),seen={};
++  for(let off=0;off<8;off++){const d=new Date(today);d.setDate(d.getDate()+off);const wd=d.getDay();
++    if(wd===0||wd===6)continue;const row=S[wd-1]||[];
++    for(const r of row){const subj=r[0];if(!(subj in seen)&&!/классн/i.test(subj))seen[subj]=off}}
++  return Object.keys(seen).map(s=>({s,d:seen[s]})).sort((a,b)=>a.d-b.d).slice(0,7);
++}
++function dvTop(){
++  return `<div class="dv-wrap">
++    <canvas class="dv-clk" id="dvclk" width="740" height="150"></canvas>
++    <div class="dv-now"><span class="dv-pill">СЕЙЧАС</span><span class="dv-nt" id="dvnow"></span></div>
++    <button class="dv-as" data-a="asist"><canvas class="dv-av" width="96" height="96"></canvas><span class="dv-mid"><b>Ассистент</b><span>спроси или поручи что угодно</span></span><span class="dv-go">↑</span></button>
++    <div class="dv-caph"><span>КАПЛИ · ДОМАШКА</span><span id="dvcnt"></span></div>
++    <div class="dv-drops" id="dvdrops"></div>
++  </div>`;
++}
++function dvClock(){const c=$("dvclk"),p4=$("p4");if(!c||!c.isConnected||(p4&&p4.hidden)){clearInterval(dvClkT);dvClkT=0;return}
++  const d=new Date(),p=n=>String(n).padStart(2,"0");
++  dvDot(c,p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds()),8,3.5);
++  const nt=$("dvnow");if(nt)nt.textContent=dvNowText()}
++function dvInit(){
++  const av=document.querySelector(".dv-av");
++  if(av){const cx=av.getContext("2d"),cell=10,ink=dvInk();cx.clearRect(0,0,av.width,av.height);
++    for(let y=0;y<av.height;y+=cell)for(let x=0;x<av.width;x+=cell){cx.beginPath();cx.arc(x+cell/2,y+cell/2,2.5,0,7);cx.fillStyle=Math.random()<.5?ink:"rgba(128,128,128,.18)";cx.fill()}}
++  const box=$("dvdrops");
++  if(box){const subs=dvSubs(),cnt=$("dvcnt");if(cnt)cnt.textContent=subs.length+" "+dvPl(subs.length);
++    const sizes=[66,58,72,56,62,54,50],place=[[6,6],[150,18],[252,60],[52,90],[176,116],[268,150],[118,178]];
++    box.innerHTML=subs.map((x,i)=>{const sz=sizes[i%sizes.length],pl=place[i%place.length];
++      const dd=x.d===0?"сегодня":x.d===1?"завтра":x.d+" дн";
++      return `<div class="dv-drop" style="width:${sz}px;height:${sz}px;left:${pl[0]}px;top:${pl[1]}px"><div><b>${esc(dvShort(x.s))}</b><i>${dd}</i></div></div>`}).join("")}
++  dvClock();clearInterval(dvClkT);dvClkT=setInterval(dvClock,1000);
++}
++function dvAsk(){clubModal(`<h2>🤖 Ассистент</h2><textarea id="dvq" class="atx" rows="3" placeholder="Спроси или поручи что угодно…"></textarea><div class="hint2">Локальная модель на телефоне скоро: можно будет скачать ИИ и спрашивать без интернета. Сейчас это предпросмотр.</div>`,()=>true)}
++
+@@ -1559 +1636 @@
+-  let h=`<div class="cd"><div class="lab">${esc(h0.lab)}</div><div class="big">${esc(String(h0.big))}</div><div class="sub">${esc(h0.sub)}</div>`;
++  let h=dvTop()+`<div class="cd"><div class="lab">${esc(h0.lab)}</div><div class="big">${esc(String(h0.big))}</div><div class="sub">${esc(h0.sub)}</div>`;
+@@ -1563 +1640 @@
+-  if(!F){h+=`<div class="cmsg">${CL.busy||!CL.at?"Загружаю класс…":"😕 "+esc(CL.err)+(CL.err==="Работает только в приложении"?"":`<br><button class="cadd" style="margin-top:10px" data-a="reload">Повторить</button>`)}</div>`;el.innerHTML=h;return}
++  if(!F){h+=`<div class="cmsg">${CL.busy||!CL.at?"Загружаю класс…":"😕 "+esc(CL.err)+(CL.err==="Работает только в приложении"?"":`<br><button class="cadd" style="margin-top:10px" data-a="reload">Повторить</button>`)}</div>`;el.innerHTML=h;dvInit();return}
+@@ -1605 +1682 @@
+-  el.innerHTML=h;
++  el.innerHTML=h;dvInit();
+@@ -1624,0 +1702 @@
++  if(a==="asist"){e.preventDefault();dvAsk();return}
+diff -rN -U0 a/Raspisanie8D/app/src/main/java/kz/school/raspisanie8d/BilimActivity.java b/Raspisanie8D/app/src/main/java/kz/school/raspisanie8d/BilimActivity.java
+--- a/Raspisanie8D/app/src/main/java/kz/school/raspisanie8d/BilimActivity.java
++++ b/Raspisanie8D/app/src/main/java/kz/school/raspisanie8d/BilimActivity.java
+@@ -60,0 +61,2 @@
++    private String sess = "";
++    private static final String SESS_PREFS = "bilim_sess";
+@@ -103,0 +106 @@
++        sess = readAsset("bilim_session.js");
+@@ -172,0 +176,14 @@
++        // Вечный вход: скрипт сессии сохраняет и возвращает образ хранилища сайта (с токеном).
++        // Храним только локально, в приватных настройках приложения; пароль не трогаем.
++        web.addJavascriptInterface(new Object() {
++            @JavascriptInterface
++            public String load() {
++                return getSharedPreferences(SESS_PREFS, MODE_PRIVATE).getString("store", "");
++            }
++
++            @JavascriptInterface
++            public void save(String json) {
++                if (json != null && !json.isEmpty())
++                    getSharedPreferences(SESS_PREFS, MODE_PRIVATE).edit().putString("store", json).apply();
++            }
++        }, "BcSess");
+@@ -178,0 +196,2 @@
++            // Сессию восстанавливаем первой — до скриптов сайта.
++            WebViewCompat.addDocumentStartJavaScript(web, sess, origins);
+@@ -185,0 +205 @@
++                    view.evaluateJavascript(sess, null);
+@@ -193,0 +214 @@
++                    view.evaluateJavascript(sess, null);
+@@ -212,0 +234 @@
++        restoreCookies();
+@@ -215,0 +238,40 @@
++    /** Возвращаем сохранённые куки BilimClass и продлеваем им срок, чтобы сессия не терялась
++     *  после перезапуска приложения. Фейл-сейф: протухшие сайт просто не примет. */
++    private void restoreCookies() {
++        try {
++            String saved = getSharedPreferences(SESS_PREFS, MODE_PRIVATE).getString("cookies", "");
++            if (saved.isEmpty()) return;
++            CookieManager cm = CookieManager.getInstance();
++            for (String line : saved.split("\n")) {
++                int p = line.indexOf('|');
++                if (p < 0) continue;
++                String u = line.substring(0, p), cookies = line.substring(p + 1);
++                for (String kv : cookies.split("; ")) {
++                    if (kv.isEmpty() || kv.indexOf('=') < 0) continue;
++                    cm.setCookie(u, kv + "; Max-Age=31536000; Path=/");
++                }
++            }
++            cm.flush();
++        } catch (Exception ignored) {
++        }
++    }
++
++    /** Складываем куки BilimClass в приватные настройки (только локально). */
++    private void saveCookies() {
++        try {
++            CookieManager cm = CookieManager.getInstance();
++            StringBuilder b = new StringBuilder();
++            String[] urls = {"https://bilimclass.kz", "https://www.bilimclass.kz"};
++            for (String u : urls) {
++                String c = cm.getCookie(u);
++                if (c != null && !c.isEmpty()) {
++                    if (b.length() > 0) b.append("\n");
++                    b.append(u).append("|").append(c);
++                }
++            }
++            if (b.length() > 0)
++                getSharedPreferences(SESS_PREFS, MODE_PRIVATE).edit().putString("cookies", b.toString()).apply();
++        } catch (Exception ignored) {
++        }
++    }
++
+@@ -322,0 +385 @@
++        saveCookies();
+@@ -327,0 +391 @@
++        saveCookies();
+diff -rN -U0 a/Raspisanie8D/app/src/main/java/kz/school/raspisanie8d/MainActivity.java b/Raspisanie8D/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
+--- a/Raspisanie8D/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
++++ b/Raspisanie8D/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
+@@ -13,0 +14,2 @@
++import android.webkit.WebViewClient;
++import android.webkit.RenderProcessGoneDetail;
+@@ -333,15 +335 @@
+-        web = new WebView(this);
+-        web.setBackgroundColor(bgColor());
+-        WebSettings s = web.getSettings();
+-        s.setJavaScriptEnabled(true);
+-        s.setDomStorageEnabled(true);
+-        // Крупный шрифт в настройках Android раздувал текст и ломал раскладку («1 четв.» в две строки,
+-        // цифры налезали). Масштаб страницы держим 100%, размеры в ней и так подобраны под телефон.
+-        s.setTextZoom(100);
+-        // Плавность: страница заранее отрисовывается целиком (прокрутка без белых дыр и подтормаживаний),
+-        // а процессу WebView даётся высокий приоритет, пока приложение на экране.
+-        s.setOffscreenPreRaster(true);
+-        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
+-        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+-        web.addJavascriptInterface(new Bridge(), "Android");
+-        web.loadUrl("file:///android_asset/index.html");
++        web = buildWeb();
+@@ -391,0 +380,41 @@
++    }
++
++    /** Создаёт и настраивает WebView со страницей приложения. Вынесено отдельно, чтобы при
++     *  гибели процесса отрисовки можно было пересоздать WebView теми же настройками. */
++    private WebView buildWeb() {
++        WebView w = new WebView(this);
++        w.setBackgroundColor(bgColor());
++        WebSettings s = w.getSettings();
++        s.setJavaScriptEnabled(true);
++        s.setDomStorageEnabled(true);
++        // Крупный шрифт в настройках Android раздувал текст и ломал раскладку («1 четв.» в две строки,
++        // цифры налезали). Масштаб страницы держим 100%, размеры в ней и так подобраны под телефон.
++        s.setTextZoom(100);
++        // Плавность: страница заранее отрисовывается целиком (прокрутка без белых дыр и подтормаживаний),
++        // а процессу WebView даётся высокий приоритет, пока приложение на экране.
++        s.setOffscreenPreRaster(true);
++        w.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
++        w.setOverScrollMode(View.OVER_SCROLL_NEVER);
++        w.addJavascriptInterface(new Bridge(), "Android");
++        // Долгая сессия: при нехватке памяти Android убивает процесс отрисовки WebView.
++        // Раньше это давало «белый экран» навсегда и приложение приходилось перезапускать.
++        // Теперь молча пересоздаём WebView и возвращаемся в приложение на том же экране.
++        w.setWebViewClient(new WebViewClient() {
++            @Override
++            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
++                if (isDestroyed()) { if (view != null) view.destroy(); return true; }
++                if (view == web && root != null) {
++                    root.removeView(web);
++                    web.destroy();
++                    web = buildWeb();
++                    root.addView(web, 0, new FrameLayout.LayoutParams(
++                            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
++                    applyBg();
++                } else if (view != null) {
++                    view.destroy();
++                }
++                return true;
++            }
++        });
++        w.loadUrl("file:///android_asset/index.html");
++        return w;
+diff -rN -U0 a/Raspisanie8D/whatsnew.txt b/Raspisanie8D/whatsnew.txt
+--- a/Raspisanie8D/whatsnew.txt
++++ b/Raspisanie8D/whatsnew.txt
+@@ -1,3 +1,3 @@
+-• 💻 Версия для Windows: скачай Raspisanie-Windows-7.0.zip из релиза, распакуй и запусти Raspisanie8D.exe
+-• 🕓 Отложенные: «➤ отправить сейчас» и «✕ удалить» работают
+-• ⚡ Вкладки переключаются сразу, аватарка и баннер легче
++• 🎨 Новый вид экрана «Класс»: точечные часы, строка ассистента и «капли» предметов — как в дневнике
++• 🤖 Ассистент пока предпросмотр: локальная модель на телефоне (скачиваемая) — следующим шагом
++• 💬 Беседа не тормозит, вечный вход в BilimClass, не «белеет» после долгого сидения
