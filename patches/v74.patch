@@ -1,0 +1,100 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -13,2 +13,2 @@
+-        versionCode = 79
+-        versionName = "7.9"
++        versionCode = 80
++        versionName = "8.0"
+diff -rN -U0 a/app/src/main/assets/index.html b/app/src/main/assets/index.html
+--- a/app/src/main/assets/index.html
++++ b/app/src/main/assets/index.html
+@@ -1129 +1129,6 @@
+-/** уроки на дату: из BilimClass, если есть данные на эту дату, иначе бумажное расписание */
++/** уроки на дату: предметы, кабинеты и время — всегда из бумажного расписания (в BilimClass уроки перепутаны);
++ *  из BilimClass к своему предмету подтягиваются только оценки и задание. */
++const SUBJ_RX=[[/физ\S*\s*культ|физкульт|физ-ра/,"pe"],[/каз\S*\s*(яз|лит)|қазақ/,"kaz"],[/рус\S*\s*лит/,"rlit"],[/рус\S*\s*яз/,"rus"],[/иностр|ин\.\s*яз|англ/,"eng"],
++ [/ист\S*\s*каз/,"hk"],[/всемирн|всеобщ/,"wh"],[/информ/,"inf"],[/алгеб/,"alg"],[/геометр/,"geom"],[/физик/,"phys"],[/хими/,"chem"],[/биол/,"bio"],[/геогр/,"geo"],
++ [/труд|художеств/,"art"],[/безопас/,"safe"],[/классн/,"cls"],[/закон|прав/,"law"]];
++const subjK=s=>{s=String(s||"").toLowerCase().replace(/ё/g,"е");for(const [r,k] of SUBJ_RX)if(r.test(s))return k;return s.replace(/[^а-яa-z0-9]/g,"")};
+@@ -1131,2 +1135,0 @@
+-  const day=SY&&SY.data&&SY.data.days&&SY.data.days[iso(d)];
+-  if(day)return{synced:true,list:(day.lessons||[]).filter(l=>l.start&&l.end)};
+@@ -1135 +1138,8 @@
+-  return{synced:false,list:S[wd-1].map(([s,r],i)=>({start:T[i][0],end:T[i][1],subject:s,room:r}))};
++  const day=SY&&SY.data&&SY.data.days&&SY.data.days[iso(d)];
++  const syn=day?(day.lessons||[]).slice():[];
++  const list=S[wd-1].map(([s,r],i)=>{
++    const o={start:T[i][0],end:T[i][1],subject:s,room:r},k=subjK(s);
++    const j=syn.findIndex(x=>x&&subjK(x.subject)===k);
++    if(j>=0){const x=syn[j];syn[j]=null;for(const f in x)if(f!=="start"&&f!=="end"&&f!=="subject"&&f!=="room")o[f]=x[f]}
++    return o});
++  return{synced:!!day,list};
+@@ -1235 +1245 @@
+-  $("note").textContent=src?`Расписание, кабинеты и оценки — из BilimClass${t?" · обновлено "+(sameDay(t,new Date())?"сегодня":t.getDate()+" "+MON[t.getMonth()])+" в "+pad(t.getHours())+":"+pad(t.getMinutes()):""}`
++  $("note").textContent=src?`Уроки и кабинеты — по бумажному расписанию, оценки и задания — из BilimClass${t?" · обновлено "+(sameDay(t,new Date())?"сегодня":t.getDate()+" "+MON[t.getMonth()])+" в "+pad(t.getHours())+":"+pad(t.getMinutes()):""}`
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/MainActivity.java b/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
+--- a/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
++++ b/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
+@@ -85,0 +86,4 @@
++        /** Открыть чат из истории: подсказка + прошлые реплики (JSON). */
++        @JavascriptInterface
++        public void aiChat(String system, String history) { LocalAi.get(MainActivity.this).openChat(system, history); }
++
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/Schedule.java b/app/src/main/java/kz/school/raspisanie8d/Schedule.java
+--- a/app/src/main/java/kz/school/raspisanie8d/Schedule.java
++++ b/app/src/main/java/kz/school/raspisanie8d/Schedule.java
+@@ -103 +103,14 @@
+-    /** Уроки на дату: из BilimClass, если есть данные на эту дату, иначе из бумажного расписания. */
++    /** Ключ предмета, чтобы сопоставить названия из BilimClass с бумажным расписанием. */
++    static String subjKey(String s) {
++        s = s == null ? "" : s.toLowerCase(new Locale("ru")).replace('ё', 'е');
++        String[][] rx = {
++                {"физ\\S*\\s*культ|физкульт|физ-ра", "pe"}, {"каз\\S*\\s*(яз|лит)|қазақ", "kaz"}, {"рус\\S*\\s*лит", "rlit"},
++                {"рус\\S*\\s*яз", "rus"}, {"иностр|ин\\.\\s*яз|англ", "eng"}, {"ист\\S*\\s*каз", "hk"}, {"всемирн|всеобщ", "wh"},
++                {"информ", "inf"}, {"алгеб", "alg"}, {"геометр", "geom"}, {"физик", "phys"}, {"хими", "chem"}, {"биол", "bio"},
++                {"геогр", "geo"}, {"труд|художеств", "art"}, {"безопас", "safe"}, {"классн", "cls"}, {"закон|прав", "law"}};
++        for (String[] r : rx) if (java.util.regex.Pattern.compile(r[0]).matcher(s).find()) return r[1];
++        return s.replaceAll("[^а-яa-z0-9]", "");
++    }
++
++    /** Уроки на дату: предметы, кабинеты и время — всегда из бумажного расписания (в BilimClass уроки
++     *  перепутаны); из BilimClass к своему предмету подтягиваются только оценки и задание. */
+@@ -105,4 +117,0 @@
+-        if (ctx != null) {
+-            List<Lesson> synced = SyncStore.lessons(ctx, day);
+-            if (synced != null) return synced;
+-        }
+@@ -112,2 +121,18 @@
+-        for (int i = 0; i < LESSONS[di].length && i < TIMES.length; i++)
+-            out.add(new Lesson(TIMES[i][0], TIMES[i][1], LESSONS[di][i][0], LESSONS[di][i][1]));
++        List<Lesson> synced = null;
++        if (ctx != null) {
++            try { synced = SyncStore.lessons(ctx, day); } catch (Exception ignored) {}
++        }
++        List<Lesson> pool = synced == null ? new ArrayList<>() : new ArrayList<>(synced);
++        for (int i = 0; i < LESSONS[di].length && i < TIMES.length; i++) {
++            Lesson l = new Lesson(TIMES[i][0], TIMES[i][1], LESSONS[di][i][0], LESSONS[di][i][1]);
++            String k = subjKey(l.subject);
++            for (int j = 0; j < pool.size(); j++) {
++                Lesson x = pool.get(j);
++                if (x != null && k.equals(subjKey(x.subject))) {
++                    l.mark = x.mark; l.sor = x.sor; l.soch = x.soch; l.hw = x.hw == null ? "" : x.hw;
++                    pool.set(j, null);
++                    break;
++                }
++            }
++            out.add(l);
++        }
+diff -rN -U0 a/whatsnew.txt b/whatsnew.txt
+--- a/whatsnew.txt
++++ b/whatsnew.txt
+@@ -1,4 +1,4 @@
+-Версия 7.9
+-• У ассистента новое лицо — переливающийся шар (он «оживает», когда думает)
+-• Новый вид чата с ассистентом в цветах приложения и новые иконки
+-• Уровень размышлений показан делениями: Быстро / Средний / Высокий
++Версия 8.0
++• Уроки и кабинеты теперь всегда по бумажному расписанию (с правками ручкой) — в BilimClass они были перепутаны. Оценки и задания из BilimClass остаются у своих предметов
++• Ассистент: история чатов — кнопка слева сверху. Можно начать новый чат, вернуться к старому или удалить
++• Ассистент отвечает быстрее: готовится заранее, пока ты печатаешь, и думает короче

@@ -1,0 +1,170 @@
+diff -rN -U0 a/overlay/app/src/main/assets/ai.css b/overlay/app/src/main/assets/ai.css
+--- a/overlay/app/src/main/assets/ai.css
++++ b/overlay/app/src/main/assets/ai.css
+@@ -101,0 +102,20 @@
++/* боковая панель с историей чатов */
++.ai-dw{position:fixed;top:0;bottom:0;left:0;z-index:93;width:min(84vw,360px);background:var(--card2,#2c1840);border-right:1px solid var(--line,#47295e);display:flex;flex-direction:column;padding:10px 10px 14px;box-sizing:border-box;transform:translateX(-102%);transition:transform .26s cubic-bezier(.2,.8,.2,1);color:var(--ink,#f4ecf8);box-shadow:12px 0 40px -20px #000}
++.ai-dw.on{transform:none}
++.ai-dwh{display:flex;align-items:center;justify-content:space-between;padding:2px 4px 8px 8px}
++.ai-dwh b{font:600 18px Manrope,sans-serif}
++.ai-dnew{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line,#47295e);background:#ffffff08;color:inherit;border-radius:14px;padding:11px 12px;font:600 15px Manrope,sans-serif;cursor:pointer;margin-bottom:10px}
++.ai-dplus{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--pink,#e0388f),var(--pink2,#9b2fd0));color:#fff;font-size:18px;line-height:1}
++.ai-dl{flex:1;overflow-y:auto;overscroll-behavior:contain;margin:0 -2px}
++.ai-di{display:flex;align-items:center;gap:6px;padding:9px 6px 9px 10px;border-radius:12px;cursor:pointer}
++.ai-di:active{background:#ffffff0d}
++.ai-di.on{background:color-mix(in srgb,var(--pink,#e0388f) 16%,transparent)}
++.ai-dt{flex:1;min-width:0}
++.ai-dt b{display:block;font-size:14.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++.ai-dt small{display:block;font-size:12px;color:var(--mut,#a891b8)}
++.ai-ddel{width:34px;height:34px;border:0;border-radius:10px;background:transparent;color:var(--mut,#a891b8);display:grid;place-items:center;flex:none;cursor:pointer}
++.ai-ddel svg{width:18px;height:18px}
++.ai-ddel.sure{color:#fff;background:#e5484d}
++.ai-dempty{color:var(--mut,#a891b8);font-size:14px;padding:16px 10px}
++.ai-dout{display:flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--mut,#a891b8);font:500 14px Manrope,sans-serif;padding:10px 8px;cursor:pointer}
++.ai-dout svg{width:18px;height:18px}
+diff -rN -U0 a/overlay/app/src/main/assets/ai.js b/overlay/app/src/main/assets/ai.js
+--- a/overlay/app/src/main/assets/ai.js
++++ b/overlay/app/src/main/assets/ai.js
+@@ -5 +5 @@
+-    <button class="ai-ib" data-x="close" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
++    <button class="ai-ib" data-x="menu" aria-label="Чаты"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h13"/></svg></button>
+@@ -22 +22,5 @@
+-<div class="ai-sh" id="aish"></div>`);
++<div class="ai-sh" id="aish"></div>
++<div class="ai-dw" id="aidw"><div class="ai-dwh"><b>Чаты</b><button class="ai-ib" data-d="close" aria-label="Закрыть">${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'}</button></div>
++<button class="ai-dnew" data-d="new"><span class="ai-dplus">+</span>Новый чат</button>
++<div class="ai-dl" id="aidl"></div>
++<button class="ai-dout" data-d="exit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Выйти из ассистента</button></div>`);
+@@ -29,0 +34 @@
++const I_DEL=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.8c0-.4.4-.8.8-.8h4.4c.4 0 .8.4.8.8V7M6.5 7l.9 12.2c.1.9.8 1.6 1.7 1.6h5.8c.9 0 1.6-.7 1.7-1.6L17.5 7"/><path d="M10 11v6M14 11v6"/></svg>`;
+@@ -76,0 +82,48 @@
++/* ---------- история чатов (хранится только на телефоне) ---------- */
++let CHATS=[];try{CHATS=JSON.parse(localStorage.getItem("aiChats")||"[]")||[]}catch(e){CHATS=[]}
++AI.cid="";
++function saveChats(){try{localStorage.setItem("aiChats",JSON.stringify(CHATS.slice(0,40)))}catch(e){CHATS=CHATS.slice(0,15);try{localStorage.setItem("aiChats",JSON.stringify(CHATS))}catch(x){}}}
++function storeCur(){
++  const msgs=AI.msgs.filter(m=>m.r==="u"||m.done).map(m=>m.r==="u"?{r:"u",text:m.text}:{r:"a",raw:m.raw,th:m.th,done:true,err:m.err||"",t0:m.t0,tA:m.tA});
++  if(!msgs.length)return;
++  if(!AI.cid)AI.cid="c"+Date.now().toString(36);
++  let c=CHATS.find(x=>x.id===AI.cid);
++  if(!c){c={id:AI.cid};CHATS.unshift(c)}else{CHATS=CHATS.filter(x=>x!==c);CHATS.unshift(c)}
++  const fu=msgs.find(m=>m.r==="u");c.title=(fu?fu.text:"Чат").replace(/\s+/g," ").slice(0,60);c.at=Date.now();c.msgs=msgs;
++  saveChats();
++}
++/* последние реплики — модель помнит, о чём шла речь (коротко, чтобы влезло в память модели) */
++function histOf(msgs){
++  const out=[];for(const m of msgs){if(m.r==="u")out.push({r:"u",t:m.text.slice(0,700)});else if(m.done&&!m.err){const a=splitRaw(m).ans;if(a)out.push({r:"a",t:a.slice(0,900)})}}
++  return JSON.stringify(out.slice(-8));
++}
++function prep(){ /* подготовить разговор заранее: модель загрузится и прочитает начало, пока человек печатает */
++  if(!AIB||!AI.need||!haveAny())return;
++  if(typeof AIB.aiChat==="function")AIB.aiChat(sysPrompt(),histOf(AI.msgs));else AIB.aiNew(sysPrompt());
++  AI.need=false;
++}
++function dwDate(t){const d=new Date(t),n=new Date();if(d.toDateString()===n.toDateString())return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");return d.getDate()+" "+MONn[d.getMonth()].slice(0,3)}
++function drawList(){
++  const el=$a("aidl");
++  if(!CHATS.length){el.innerHTML=`<div class="ai-dempty">Тут появятся твои чаты</div>`;return}
++  el.innerHTML=CHATS.map(c=>`<div class="ai-di${c.id===AI.cid?" on":""}" data-open="${c.id}"><div class="ai-dt"><b>${h(c.title||"Чат")}</b><small>${dwDate(c.at)}</small></div><button class="ai-ddel" data-del="${c.id}" aria-label="Удалить">${I_DEL}</button></div>`).join("");
++}
++function openDrawer(){closeSheet();drawList();$a("aidw").classList.add("on");$a("aishb").classList.add("on");AI.drawer=true}
++function closeDrawer(){$a("aidw").classList.remove("on");if(!AI.sheet)$a("aishb").classList.remove("on");AI.drawer=false}
++function newChat(){stop();storeCur();AI.turn=-1;AI.msgs=[];AI.cur=null;AI.gen=false;AI.need=true;AI.cid="";render();prep()}
++function openChat(id){
++  const c=CHATS.find(x=>x.id===id);if(!c)return;
++  stop();storeCur();AI.turn=-1;AI.gen=false;AI.cur=null;AI.cid=c.id;
++  AI.msgs=(c.msgs||[]).map(m=>Object.assign({},m));AI.need=true;render();prep();
++  const sc=$a("aisc");sc.scrollTop=sc.scrollHeight;
++}
++$a("aidw").onclick=e=>{
++  const t=e.target.closest("[data-d],[data-open],[data-del]");if(!t)return;
++  if(t.dataset.del){e.stopPropagation();if(!t.dataset.sure){t.dataset.sure="1";t.classList.add("sure");setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.classList.remove("sure")}},2500);return}
++    CHATS=CHATS.filter(x=>x.id!==t.dataset.del);saveChats();if(AI.cid===t.dataset.del){AI.cid="";AI.msgs=[];AI.need=true;render();prep()}drawList();return}
++  if(t.dataset.open){if(AI.gen)return;openChat(t.dataset.open);closeDrawer();return}
++  if(t.dataset.d==="close"){closeDrawer();return}
++  if(t.dataset.d==="new"){newChat();closeDrawer();$a("aiin").focus();return}
++  if(t.dataset.d==="exit"){closeDrawer();aiClose();return}
++};
++
+@@ -149 +202 @@
+-  if(AI.need){AIB.aiNew(sysPrompt());AI.need=false}
++  prep();
+@@ -164 +217 @@
+-    case"dlend":AI.dl=null;st();if(e.ok){tst("Модель скачана");if(AIB)AIB.aiWarm()}else if(e.err&&e.err!=="stopped")tst("Не скачалось: "+e.err);
++    case"dlend":AI.dl=null;st();if(e.ok){tst("Модель скачана");AI.need=true;prep()}else if(e.err&&e.err!=="stopped")tst("Не скачалось: "+e.err);
+@@ -171 +224 @@
+-    case"done":AI.gen=false;AI.loading=false;if(c){c.done=true;if(!c.tA&&splitRaw(c).th)c.tA=Date.now();if(!c.raw&&!c.th&&!c.err)c.err="Ответ остановлен"}AI.cur=null;render();st();sub();break;
++    case"done":AI.gen=false;AI.loading=false;if(c){c.done=true;if(!c.tA&&splitRaw(c).th)c.tA=Date.now();if(!c.raw&&!c.th&&!c.err)c.err="Ответ остановлен"}AI.cur=null;render();st();sub();storeCur();break;
+@@ -177 +230 @@
+-function closeSheet(){AI.sheet="";$a("aishb").classList.remove("on");$a("aish").classList.remove("on")}
++function closeSheet(){AI.sheet="";if(!AI.drawer)$a("aishb").classList.remove("on");$a("aish").classList.remove("on")}
+@@ -195 +248 @@
+-$a("aishb").onclick=closeSheet;
++$a("aishb").onclick=()=>{closeSheet();closeDrawer()};
+@@ -200 +253 @@
+-  if(t.dataset.sel){AIB.aiSelect(t.dataset.sel);AI.need=true;AI.msgs=[];sheetModels();render();return}
++  if(t.dataset.sel){AIB.aiSelect(t.dataset.sel);AI.need=true;sheetModels();render();prep();return}
+@@ -210 +263,2 @@
+-  if(x.x==="new"){stop();AI.turn=-1;AI.msgs=[];AI.cur=null;AI.gen=false;AI.need=true;render();$a("aiin").focus();return}
++  if(x.x==="new"){newChat();$a("aiin").focus();return}
++  if(x.x==="menu"){openDrawer();return}
+@@ -223 +277 @@
+-  if(AIB){st();if(AI.st&&AI.st.dl)AI.dl=AI.st.dl;if(haveAny()&&AI.st.loaded!==AI.st.sel)AIB.aiWarm()}
++  if(AIB){st();if(AI.st&&AI.st.dl)AI.dl=AI.st.dl;prep()}
+@@ -226,2 +280,2 @@
+-function aiClose(){closeSheet();AI.open=false;$a("ai").hidden=true;try{document.activeElement.blur()}catch(e){}}
+-window.aiBack=()=>{if(AI.sheet){closeSheet();return true}if(AI.open){aiClose();return true}return false};
++function aiClose(){closeSheet();closeDrawer();AI.open=false;$a("ai").hidden=true;try{document.activeElement.blur()}catch(e){}}
++window.aiBack=()=>{if(AI.drawer){closeDrawer();return true}if(AI.sheet){closeSheet();return true}if(AI.open){aiClose();return true}return false};
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/LocalAi.java b/overlay/app/src/main/java/kz/school/raspisanie8d/LocalAi.java
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/LocalAi.java
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/LocalAi.java
+@@ -25,0 +26 @@
++import java.util.ArrayList;
+@@ -26,0 +28 @@
++import java.util.List;
+@@ -271,0 +274,3 @@
++    /** Прошлые реплики выбранного чата из истории — модель продолжает разговор с того же места. */
++    private List<Message> history = new ArrayList<>();
++
+@@ -276,0 +282,2 @@
++            // prefillPrefaceOnInit: подсказка и история считываются сразу, пока человек печатает —
++            // первый ответ начинается быстрее.
+@@ -279 +286 @@
+-                    Collections.emptyList(),
++                    history,
+@@ -283 +290,4 @@
+-                    Collections.singletonList(new Channel("thought", "<think>", "</think>"))));
++                    Collections.singletonList(new Channel("thought", "<think>", "</think>")),
++                    Collections.emptyMap(),
++                    null,
++                    true));
+@@ -298 +308,5 @@
+-    public void newChat(String sys) {
++    public void newChat(String sys) { openChat(sys, "[]"); }
++
++    /** Открыть чат: подсказка + прошлые реплики [{r:"u"|"a", t:"…"}]. Разговор сразу готовится
++     *  на рабочем потоке, чтобы к первому вопросу модель уже была загружена и «прочитала» начало. */
++    public void openChat(String sys, String hist) {
+@@ -301,0 +316,11 @@
++            List<Message> h = new ArrayList<>();
++            try {
++                JSONArray a = new JSONArray(hist == null ? "[]" : hist);
++                for (int i = 0; i < a.length(); i++) {
++                    JSONObject o = a.getJSONObject(i);
++                    String t = o.optString("t", "");
++                    if (t.isEmpty()) continue;
++                    h.add("u".equals(o.optString("r")) ? Message.Companion.user(t) : Message.Companion.model(t));
++                }
++            } catch (Exception ignored) {}
++            history = h;
+@@ -303,0 +329 @@
++            if (engine != null || haveSelected()) ensureConv();
+@@ -306,0 +333,2 @@
++    private boolean haveSelected() { Model m = model(selected()); return m != null && have(m); }
++
+@@ -327,2 +355,2 @@
+-            int budget = "high".equals(effort) ? 2048 : 384;
+-            int maxOut = "high".equals(effort) ? 3072 : "mid".equals(effort) ? 1536 : 1024;
++            int budget = "high".equals(effort) ? 1024 : 192;
++            int maxOut = "high".equals(effort) ? 2048 : "mid".equals(effort) ? 1280 : 1024;
