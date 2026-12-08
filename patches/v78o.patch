@@ -1,0 +1,27 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/NativeUi.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/NativeUi.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/NativeUi.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/NativeUi.kt
+@@ -100 +99,0 @@
+-        fun openSettings(nativeTab: Int)
+@@ -102,0 +102,5 @@
++        fun themeChanged()
++        fun webBg()
++        fun disconnect()
++        fun checkUpdates()
++        fun appVersion(): String
+@@ -106,0 +111 @@
++    val settingsOpen = androidx.compose.runtime.mutableStateOf(false)
+@@ -128 +133,9 @@
+-    internal fun settings() { cb?.openSettings(tab.intValue) }
++    internal fun settings() { settingsOpen.value = true }
++    internal fun closeSettings() { settingsOpen.value = false }
++    internal fun themeChanged() { cb?.themeChanged() }
++    internal fun webBg() { cb?.webBg() }
++    internal fun disconnect() { cb?.disconnect() }
++    internal fun checkUpdates() { cb?.checkUpdates() }
++    internal fun version(): String = cb?.appVersion() ?: ""
++    /** «Назад»: сначала закрыть настройки. true — обработано. */
++    @JvmStatic fun onBack(): Boolean { if (settingsOpen.value) { settingsOpen.value = false; return true }; return false }
+@@ -147,0 +161,2 @@
++            val so by settingsOpen
++            SettingsSheet(pal, data, so, ctx)

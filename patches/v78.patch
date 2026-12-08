@@ -1,0 +1,76 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 90
+-        versionName = "9.0"
++        versionCode = 91
++        versionName = "9.1"
+diff -rN -U0 a/app/src/main/assets/index.html b/app/src/main/assets/index.html
+--- a/app/src/main/assets/index.html
++++ b/app/src/main/assets/index.html
+@@ -938,0 +939,3 @@
++/* тему поменяли в нативных настройках — перечитать */
++window.themeReload=()=>{try{const t=JSON.parse(bridge.getTheme()||"{}");if(/^#[0-9a-f]{6}$/i.test(t.accent))theme.accent=t.accent;if(FX.some(f=>f[0]===t.fx))theme.fx=t.fx;if(STYLES.some(f=>f[0]===t.style))theme.style=t.style}catch(e){}
++  applyTheme();lastKeyReset();if(!(bridge&&bridge.nativeCur&&bridge.nativeCur()>=0))startFx()};
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/MainActivity.java b/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
+--- a/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
++++ b/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
+@@ -52,8 +52 @@
+-            runOnUiThread(() -> {
+-                SyncStore.disconnect(MainActivity.this);
+-                SyncJob.cancel(MainActivity.this);
+-                android.webkit.CookieManager.getInstance().removeAllCookies(null);
+-                android.webkit.WebStorage.getInstance().deleteAllData();
+-                notifyPage();
+-                ScheduleWidget.updateAll(MainActivity.this);
+-            });
++            runOnUiThread(MainActivity.this::disconnectBilim);
+@@ -368,0 +362,10 @@
++    /** Отключить BilimClass: забыть вход и данные. */
++    private void disconnectBilim() {
++        SyncStore.disconnect(this);
++        SyncJob.cancel(this);
++        android.webkit.CookieManager.getInstance().removeAllCookies(null);
++        android.webkit.WebStorage.getInstance().deleteAllData();
++        notifyPage();
++        ScheduleWidget.updateAll(this);
++    }
++
+@@ -432 +434,0 @@
+-            @Override public void openSettings(int nativeTab) { js("window.nativeSettings&&nativeSettings()"); }
+@@ -434,0 +437,17 @@
++            @Override public void themeChanged() {
++                applyBg();
++                ScheduleWidget.updateAll(MainActivity.this);
++                NativeHost.refresh();
++                js("window.themeReload&&themeReload()");
++            }
++            @Override public void webBg() { js("window.nativeSettings&&nativeSettings()"); }
++            @Override public void disconnect() { disconnectBilim(); }
++            @Override public void checkUpdates() {
++                Updater.check(MainActivity.this, true, false, msg -> {
++                    toPage(msg);
++                    String st = msg.optString("state");
++                    if ("none".equals(st)) android.widget.Toast.makeText(MainActivity.this, "У тебя последняя версия ✓", android.widget.Toast.LENGTH_SHORT).show();
++                    else if ("error".equals(st)) android.widget.Toast.makeText(MainActivity.this, msg.optString("msg", "Не получилось проверить"), android.widget.Toast.LENGTH_SHORT).show();
++                });
++            }
++            @Override public String appVersion() { return Updater.currentVersion(MainActivity.this); }
+@@ -517 +536 @@
+-        if (nativeOn) { if (NativeHost.currentTab() != 0) showNative(0); else moveTaskToBack(true); return; }
++        if (nativeOn) { if (NativeHost.onBack()) return; if (NativeHost.currentTab() != 0) showNative(0); else moveTaskToBack(true); return; }
+@@ -734 +753 @@
+-        if (nativeOn) { if (NativeHost.currentTab() != 0) showNative(0); else moveTaskToBack(true); return; }
++        if (nativeOn) { if (NativeHost.onBack()) return; if (NativeHost.currentTab() != 0) showNative(0); else moveTaskToBack(true); return; }
+diff -rN -U0 a/whatsnew.txt b/whatsnew.txt
+--- a/whatsnew.txt
++++ b/whatsnew.txt
+@@ -1,4 +1,3 @@
+-Версия 9.0 — переезд на Kotlin + Jetpack Compose
+-• «Уроки», «Общие оценки» и «Оценки за четверть» теперь настоящие нативные экраны — открываются мгновенно и не лагают даже на слабых телефонах
+-• Пока страница с этими разделами спрятана, она не рисуется и не тратит батарею
+-• «Класс», беседа, профиль и ассистент пока на старом движке — переедут следующими
++Версия 9.1
++• Настройки переписаны на Kotlin + Compose: открываются мгновенно и не лагают
++• Стиль, цвет и эффект фона меняются сразу везде — в приложении, на старых разделах и на виджете
