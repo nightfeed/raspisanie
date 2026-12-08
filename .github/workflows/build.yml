@@ -2,6 +2,7 @@ name: Build APK + Windows
 
 on:
   push:
+    branches-ignore: [ci-log]
   workflow_dispatch:
 
 permissions:
@@ -41,6 +42,11 @@ jobs:
             [ $ok = 1 ] || echo "пропущен $p (уже в базе)"
           done
 
+      # Новые файлы целиком (ассистент и др.) лежат в overlay/ — копируются в проект поверх.
+      - name: Новые файлы
+        run: |
+          if [ -d overlay ]; then cp -rv overlay/. Raspisanie8D/; fi
+
       # Адрес сервера регистрации и имя бота — из Settings → Secrets and variables → Actions → Variables.
       # Если переменных нет, регистрация в приложении выключена.
       - name: Настройки регистрации
@@ -55,7 +61,25 @@ jobs:
         working-directory: Raspisanie8D
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug 2>&1 | tee ../build.log
+
+      # Если сборка упала — лог кладётся в ветку ci-log, чтобы его можно было прочитать без входа в Actions.
+      - name: Лог ошибки сборки
+        if: failure()
+        run: |
+          [ -f build.log ] || echo "build.log нет — упал шаг до сборки" > build.log
+          grep -nE "error:|FAILED|What went wrong|Could not|e: |\.java:[0-9]+" build.log | head -150 > /tmp/err.txt || true
+          tail -c 40000 build.log > /tmp/tail.txt
+          git config user.name ci-bot
+          git config user.email ci-bot@users.noreply.github.com
+          git checkout --orphan ci-log
+          git rm -rfq --cached . || true
+          cp /tmp/err.txt errors.txt
+          cp /tmp/tail.txt build-tail.txt
+          echo "${GITHUB_SHA}" > commit.txt
+          git add errors.txt build-tail.txt commit.txt
+          git commit -qm "ci log ${GITHUB_SHA}"
+          git push -f origin ci-log
 
       # Версия берётся из app/build.gradle.kts (versionName) — по тегу v2.8 приложение узнаёт про обновление.
       - name: Версия и описание
