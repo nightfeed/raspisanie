@@ -1,0 +1,68 @@
+name: Libs for local compile check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/libs.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  libs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Project
+        run: |
+          git show 9e923287a4a82b160f887a1584559fce72012c04:Raspisanie8D.zip > base.zip
+          unzip -oq base.zip
+          for p in patches/*.patch; do
+            for d in . Raspisanie8D; do
+              if patch -p1 -d "$d" --forward --dry-run -s < "$p" >/dev/null 2>&1; then patch -p1 -d "$d" --forward -s < "$p"; break; fi
+            done
+          done
+          if [ -d overlay ]; then cp -r overlay/. Raspisanie8D/; fi
+      - name: Dump classpath
+        working-directory: Raspisanie8D
+        run: |
+          cat >> app/build.gradle.kts <<'EOF'
+
+          tasks.register("dumpCp") {
+              doLast {
+                  val cfg = configurations.getByName("debugCompileClasspath")
+                  val v = cfg.incoming.artifactView {
+                      attributes { attribute(org.gradle.api.attributes.Attribute.of("artifactType", String::class.java), "android-classes-jar") }
+                  }
+                  val out = file("/tmp/cp"); out.mkdirs()
+                  var i = 0
+                  v.files.forEach { f -> i++; f.copyTo(File(out, "%03d-".format(i) + f.parentFile.parentFile.name.take(40) + "-" + f.name), true) }
+                  val v2 = cfg.incoming.artifactView {
+                      attributes { attribute(org.gradle.api.attributes.Attribute.of("artifactType", String::class.java), "jar") }
+                      lenient(true)
+                  }
+                  v2.files.forEach { f -> i++; f.copyTo(File(out, "%03d-".format(i) + f.name), true) }
+              }
+          }
+          EOF
+          chmod +x gradlew
+          ./gradlew :app:dumpCp -q
+          cp "$ANDROID_HOME/platforms/android-35/android.jar" /tmp/cp/000-android.jar || cp $(ls -d $ANDROID_HOME/platforms/android-*/android.jar | tail -1) /tmp/cp/000-android.jar
+          ls -la /tmp/cp | head -200; du -sh /tmp/cp
+      - name: Push
+        run: |
+          git config user.name ci-bot
+          git config user.email ci-bot@users.noreply.github.com
+          git checkout -q --orphan libs
+          git rm -rfq --cached . || true
+          rm -rf cp && cp -r /tmp/cp cp
+          git add cp
+          git commit -qm libs
+          git push -f origin libs
