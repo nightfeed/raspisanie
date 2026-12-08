@@ -16,10 +16,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Java 21: библиотека локального ассистента (LiteRT-LM) собрана под Java 21, javac 17 её не читает.
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
 
       - name: Распаковать проект (база v7.0 из истории + патчи)
         run: |
