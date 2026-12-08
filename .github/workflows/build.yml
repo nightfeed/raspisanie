@@ -12,16 +12,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Распаковать проект
-        run: unzip -o Raspisanie8D.zip
+      - name: Распаковать проект (база v7.0 из истории + патчи)
+        run: |
+          # Бинарный zip нельзя обновлять через API, поэтому базовый проект берём из истории
+          # (коммит v7.0, versionCode 47) и накатываем patches/*.patch.
+          # Текущий Raspisanie8D.zip в репо при этом не используется.
+          git show 9e923287a4a82b160f887a1584559fce72012c04:Raspisanie8D.zip > base.zip
+          unzip -o base.zip
 
-      # Мелкие правки поверх zip (patches/*.patch). Если в zip они уже есть — патч просто пропускается.
+      # Мелкие правки поверх базы (patches/*.patch). Если в базе они уже есть — патч просто пропускается.
       - name: Применить патчи
         run: |
           # Пути в патче могут быть от корня репо (Raspisanie8D/...) или от папки проекта (app/...) — пробуем оба.
@@ -31,7 +38,7 @@ jobs:
             for d in . Raspisanie8D; do
               if patch -p1 -d "$d" --forward --dry-run -s < "$p" >/dev/null 2>&1; then patch -p1 -d "$d" --forward < "$p"; echo "применён $p ($d)"; ok=1; break; fi
             done
-            [ $ok = 1 ] || echo "пропущен $p (уже в zip)"
+            [ $ok = 1 ] || echo "пропущен $p (уже в базе)"
           done
 
       # Адрес сервера регистрации и имя бота — из Settings → Secrets and variables → Actions → Variables.
