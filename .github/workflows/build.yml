@@ -60,6 +60,7 @@ jobs:
       - name: Собрать APK
         working-directory: Raspisanie8D
         run: |
+          set -o pipefail
           chmod +x gradlew
           ./gradlew assembleDebug 2>&1 | tee ../build.log
 
