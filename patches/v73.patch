@@ -1,0 +1,39 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -13,2 +13,2 @@
+-        versionCode = 78
+-        versionName = "7.8"
++        versionCode = 79
++        versionName = "7.9"
+diff -rN -U0 a/app/src/main/assets/index.html b/app/src/main/assets/index.html
+--- a/app/src/main/assets/index.html
++++ b/app/src/main/assets/index.html
+@@ -727 +727 @@
+-.dv-av{width:46px;height:46px;border-radius:14px;background:#000;border:1px solid var(--line);flex:none}
++.dv-av{width:46px;height:46px;border-radius:15px;background:radial-gradient(circle at 50% 40%,#2a1240,#000 75%);border:1px solid var(--line);flex:none;display:grid;place-items:center}
+@@ -1559,6 +1559 @@
+-  return `<button class="dv-as" data-a="asist"><canvas class="dv-av" width="96" height="96"></canvas><span class="dv-mid"><b>Ассистент</b><span>спроси или поручи что угодно</span></span><span class="dv-go">↑</span></button>`;
+-}
+-function dvInit(){
+-  const av=document.querySelector(".dv-av");if(!av)return;
+-  const cx=av.getContext("2d"),cell=10,ink=(getComputedStyle(document.documentElement).getPropertyValue("--ink").trim())||"#fff";cx.clearRect(0,0,av.width,av.height);
+-  for(let y=0;y<av.height;y+=cell)for(let x=0;x<av.width;x+=cell){cx.beginPath();cx.arc(x+cell/2,y+cell/2,2.5,0,7);cx.fillStyle=Math.random()<.5?ink:"rgba(128,128,128,.18)";cx.fill()}
++  return `<button class="dv-as" data-a="asist"><span class="dv-av"><span class="ai-orb"><i></i></span></span><span class="dv-mid"><b>Ассистент</b><span>спроси или поручи что угодно</span></span><span class="dv-go">↑</span></button>`;
+@@ -1565,0 +1561 @@
++function dvInit(){} /* аватар ассистента теперь CSS-шар (ai.css) */
+diff -rN -U0 a/whatsnew.txt b/whatsnew.txt
+--- a/whatsnew.txt
++++ b/whatsnew.txt
+@@ -1,7 +1,4 @@
+-Версия 7.8
+-• Ассистент теперь настоящий: модель скачивается на телефон и отвечает без интернета и ключей
+-• Чат с ассистентом как в Claude: размышления сворачиваются, ответы с оформлением, кнопка «стоп»
+-• Выбор, сколько думать: Быстро / Средний / Высокий
+-• Две модели на выбор: Умная (977 МБ) и Лёгкая (343 МБ)
+-• Убраны часы-матрица и капли с экрана «Класс» — осталась только кнопка ассистента
+-• Исправлено мигание экрана после долгого использования
++Версия 7.9
++• У ассистента новое лицо — переливающийся шар (он «оживает», когда думает)
++• Новый вид чата с ассистентом в цветах приложения и новые иконки
++• Уровень размышлений показан делениями: Быстро / Средний / Высокий
