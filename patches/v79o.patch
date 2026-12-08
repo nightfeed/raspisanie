@@ -1,0 +1,35 @@
+diff -rN -U0 a/overlay/app/src/main/assets/ai.js b/overlay/app/src/main/assets/ai.js
+--- a/overlay/app/src/main/assets/ai.js
++++ b/overlay/app/src/main/assets/ai.js
+@@ -284 +284 @@
+-function aiClose(){closeSheet();closeDrawer();AI.open=false;$a("ai").hidden=true;clearTimeout(AI.goneT);AI.goneT=setTimeout(()=>{if(!AI.open)$a("ai").classList.add("gone")},300);
++function aiClose(){closeSheet();closeDrawer();AI.open=false;$a("ai").hidden=true;window.natBackIf&&natBackIf();clearTimeout(AI.goneT);AI.goneT=setTimeout(()=>{if(!AI.open)$a("ai").classList.add("gone")},300);
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt
+@@ -25 +25 @@
+-    private val days: JSONObject? = data?.optJSONObject("days")
++    val days: JSONObject? = data?.optJSONObject("days")
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/NativeUi.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/NativeUi.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/NativeUi.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/NativeUi.kt
+@@ -106,0 +107,3 @@
++        fun webOpen(code: String)
++        fun chatNotify(on: Boolean)
++        fun notifSettings()
+@@ -109,0 +113,2 @@
++    /** Сколько раз нативный слой показывался — чтобы разделы обновлялись после возврата со страницы. */
++    val shown = mutableIntStateOf(0)
+@@ -125 +130 @@
+-    @JvmStatic fun show(n: Int) { tab.intValue = n; view?.visibility = View.VISIBLE }
++    @JvmStatic fun show(n: Int) { tab.intValue = n; shown.intValue++; view?.visibility = View.VISIBLE }
+@@ -143,0 +149,4 @@
++    /** Открыть то, что пока живёт на странице (беседа, ассистент, админка, ДЗ); после закрытия вернёмся сюда. */
++    internal fun web(code: String) { cb?.webOpen(code) }
++    internal fun chatNotify(on: Boolean) { cb?.chatNotify(on) }
++    internal fun notifSettings() { cb?.notifSettings() }
+@@ -156,0 +166 @@
++                    4 -> ClassScreen(pal, data, ctx)
+@@ -213 +223 @@
+-                        if (item.t == 4 || item.t == 6) NativeHost.goWeb(item.t) else NativeHost.show(item.t)
++                        if (item.t == 6) NativeHost.goWeb(item.t) else NativeHost.show(item.t)

@@ -1,0 +1,45 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 91
+-        versionName = "9.1"
++        versionCode = 92
++        versionName = "9.2"
+diff -rN -U0 a/app/src/main/assets/index.html b/app/src/main/assets/index.html
+--- a/app/src/main/assets/index.html
++++ b/app/src/main/assets/index.html
+@@ -936,0 +937,2 @@
++function natBackIf(){setTimeout(()=>{if(window.__natBack==null)return;const g=id=>document.getElementById(id);if((g("chat")&&g("chat").classList.contains("on"))||(g("adm")&&g("adm").classList.contains("on"))||(g("cmw")&&g("cmw").classList.contains("on"))||(g("ai")&&!g("ai").hidden)||document.body.classList.contains("open")||document.body.classList.contains("uopen"))return;natBack()},60)}
++window.natBackIf=natBackIf;
+@@ -1459 +1461 @@
+-  if((n===0||n===1||n===2)&&bridge&&typeof bridge.nativeTab==="function"){bridge.nativeTab(n);return}
++  if((n===0||n===1||n===2||n===4)&&bridge&&typeof bridge.nativeTab==="function"){bridge.nativeTab(n);return}
+@@ -1916 +1918 @@
+-function chatClose(){CH.open=false;CHV.classList.remove("on");$("chcmd").hidden=true;clearTimeout(CH.timer);fxFree();chatWallApply();chatMenu(false);chatPanel("");voiceAbort();CHT.blur();chatSeen();mvClose();vStop();if(tab===4)clubRender()}
++function chatClose(){CH.open=false;CHV.classList.remove("on");$("chcmd").hidden=true;clearTimeout(CH.timer);fxFree();chatWallApply();chatMenu(false);chatPanel("");voiceAbort();CHT.blur();chatSeen();mvClose();vStop();if(tab===4)clubRender();natBackIf()}
+@@ -2263 +2265 @@
+-function hwClose(){$("cmw").classList.remove("on");HW.cur=null;HW.up=[];fxFree()}
++function hwClose(){$("cmw").classList.remove("on");HW.cur=null;HW.up=[];fxFree();natBackIf()}
+@@ -2334 +2336 @@
+-function admClose(){AV.classList.remove("on");fxFree();if(tab===4)clubLoad(true)}
++function admClose(){AV.classList.remove("on");fxFree();if(tab===4)clubLoad(true);natBackIf()}
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/MainActivity.java b/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
+--- a/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
++++ b/app/src/main/java/kz/school/raspisanie8d/MainActivity.java
+@@ -453,0 +454,15 @@
++            @Override public void webOpen(String code) {
++                int back = nativeOn ? NativeHost.currentTab() : -1;
++                showWebLayer();
++                js("window.__natBack=" + back + ";" + code);
++            }
++            @Override public void chatNotify(boolean on) {
++                ChatJob.setEnabled(MainActivity.this, on);
++                if (on && Build.VERSION.SDK_INT >= 33
++                        && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
++                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 77);
++                } else if (on && !ChatJob.permitted(MainActivity.this)) {
++                    openNotifSettings();
++                }
++            }
++            @Override public void notifSettings() { openNotifSettings(); }
