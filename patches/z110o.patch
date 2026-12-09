@@ -1,0 +1,33 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
+@@ -38,0 +39,2 @@
++    /** Показан экран ошибки прошлого запуска — обычная работа активити отключена. */
++    private var crashMode = false
+@@ -41,0 +44,2 @@
++        // прошлый запуск упал — показать ошибку вместо повторного вылета
++        if (Crash.showIfCrashed(this) { ThemeStore.set(this, "style", "grad"); ThemeStore.set(this, "fx", "off") }) { crashMode = true; return }
+@@ -87,0 +92 @@
++        if (crashMode) return
+@@ -370,0 +376 @@
++        if (crashMode) return
+@@ -376,0 +383 @@
++        if (crashMode) return
+@@ -393,0 +401 @@
++        if (crashMode) return
+@@ -398,0 +407 @@
++        if (crashMode) return
+@@ -402,0 +412 @@
++        if (crashMode) { super.onDestroy(); return }
+diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,5 +1,3 @@
+-Версия 10.9
+-• Новый стиль «◉ Пульс» (⚙️ → Стиль): чёрный фон, уроки на линии времени, текущий урок пульсирует, огромный таймер
+-• Виджет: секунды тикают вживую, полоска прогресса урока, нижняя строка сама сменяется с анимацией
+-• Цвета виджета теперь совпадают с приложением
+-• Анимированные фоны (снег, звёзды, дождь) рисуются в разы быстрее
++Версия 10.9.1
++• Если приложение вылетает, при следующем запуске покажется текст ошибки (его можно скопировать) и кнопка «Сбросить оформление и запустить»
++• Новый стиль «◉ Пульс», живые секунды на виджете, цвета виджета как в приложении, быстрые анимированные фоны (из 10.9)
