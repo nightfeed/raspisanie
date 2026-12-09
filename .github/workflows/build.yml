@@ -70,7 +70,7 @@ jobs:
         run: |
           set -o pipefail
           chmod +x gradlew
-          ./gradlew assembleDebug 2>&1 | tee ../build.log
+          ./gradlew assembleRelease 2>&1 | tee ../build.log
 
       # Если сборка упала — лог кладётся в ветку ci-log, чтобы его можно было прочитать без входа в Actions.
       - name: Лог ошибки сборки
@@ -96,7 +96,7 @@ jobs:
         run: |
           V=$(grep -oP 'versionName\s*=\s*"\K[^"]+' Raspisanie8D/app/build.gradle.kts)
           echo "v=$V" >> "$GITHUB_OUTPUT"
-          cp Raspisanie8D/app/build/outputs/apk/debug/app-debug.apk "Raspisanie-$V.apk"
+          cp Raspisanie8D/app/build/outputs/apk/release/app-release.apk "Raspisanie-$V.apk"
           if [ -s Raspisanie8D/whatsnew.txt ]; then cp Raspisanie8D/whatsnew.txt notes.txt; else echo "Версия $V" > notes.txt; fi
 
       - uses: softprops/action-gh-release@v2

@@ -1,0 +1,60 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -255 +254,0 @@
+-                alpha = 1f - .35f * under
+@@ -264,5 +263,2 @@
+-                    (slideInHorizontally(spring(dampingRatio = .82f, stiffness = 340f)) { dir * it / 3 } +
+-                        scaleIn(spring(dampingRatio = .82f, stiffness = 340f), initialScale = 1.06f) +
+-                        fadeIn(tween(200, delayMillis = 50))) togetherWith
+-                        (slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { -dir * it / 6 } +
+-                            scaleOut(tween(220), targetScale = .9f) + fadeOut(tween(110)))
++                    (slideInHorizontally(spring(dampingRatio = .9f, stiffness = 420f)) { dir * it / 4 } + fadeIn(tween(160, delayMillis = 40))) togetherWith
++                        (slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { -dir * it / 8 } + fadeOut(tween(90)))
+@@ -437 +433 @@
+-                val lift by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = .6f, stiffness = 420f), label = "lift")
++                val liftS = animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = .6f, stiffness = 420f), label = "lift")
+@@ -447 +443 @@
+-                    val tint = androidx.compose.ui.graphics.lerp(pal.mut, pal.on, lift)
++                    val tint by androidx.compose.animation.animateColorAsState(if (on) pal.on else pal.mut, tween(160), label = "tint")
+@@ -449 +445 @@
+-                        translationY = -8.dp.toPx() * lift
++                        translationY = -8.dp.toPx() * liftS.value
+@@ -455 +451 @@
+-                        modifier = Modifier.graphicsLayer { alpha = lift.coerceIn(0f, 1f); translationY = 13.dp.toPx() + (1f - lift) * 8.dp.toPx(); val s = .7f + .3f * lift; scaleX = s; scaleY = s })
++                        modifier = Modifier.graphicsLayer { val lift = liftS.value; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha; alpha = lift.coerceIn(0f, 1f); translationY = 13.dp.toPx() + (1f - lift) * 8.dp.toPx(); val s = .7f + .3f * lift; scaleX = s; scaleY = s })
+@@ -474 +470 @@
+-    this.graphicsLayer { val v = p.value; alpha = (v * 1.6f).coerceIn(0f, 1f); translationY = (1f - v) * 28.dp.toPx(); val k = .94f + .06f * v; scaleX = k; scaleY = k }
++    this.graphicsLayer { val v = p.value; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha; alpha = (v * 1.6f).coerceIn(0f, 1f); translationY = (1f - v) * 28.dp.toPx(); val k = .94f + .06f * v; scaleX = k; scaleY = k }
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+@@ -96,0 +97 @@
++    // экран обновляется раз в минуту (какой урок идёт), секунды тикают только внутри главной карточки
+@@ -98,2 +99,2 @@
+-    LaunchedEffect(Unit) { while (true) { delay(1000L - System.currentTimeMillis() % 1000L); nowMs = System.currentTimeMillis() } }
+-    val today = dayStart(Calendar.getInstance().apply { timeInMillis = nowMs })
++    LaunchedEffect(Unit) { while (true) { delay(60_000L - System.currentTimeMillis() % 60_000L); nowMs = System.currentTimeMillis() } }
++    val today = remember(nowMs / 3_600_000L) { dayStart(Calendar.getInstance().apply { timeInMillis = nowMs }) }
+@@ -133 +134 @@
+-        item { Box(Modifier.appear(1)) { NowCard(pal, data, st, today) } }
++        item { Box(Modifier.appear(1)) { LiveNowCard(pal, data, today) } }
+@@ -157,2 +157,0 @@
+-                val pos = pager.currentPage + pager.currentPageOffsetFraction
+-                val inWeek = (pos - P0 - weekOff * 5).coerceIn(-.6f, 4.6f)
+@@ -160,0 +160 @@
++                        val inWeek = (pager.currentPage + pager.currentPageOffsetFraction - P0 - weekOff * 5).coerceIn(-.6f, 4.6f)
+@@ -175 +175 @@
+-                            val near = (1f - kotlin.math.abs(inWeek - i)).coerceIn(0f, 1f)
++                            val near by animateFloatAsState(if (i == sel) 1f else 0f, tween(180), label = "n")
+@@ -206,0 +207 @@
++                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
+@@ -221,0 +223,8 @@
++}
++
++/** Главная карточка со своим секундным таймером — остальной экран из-за неё не перерисовывается. */
++@Composable
++private fun LiveNowCard(pal: Pal, data: NData, today: Calendar) {
++    var ms by remember { mutableLongStateOf(System.currentTimeMillis()) }
++    LaunchedEffect(Unit) { while (true) { delay(1000L - System.currentTimeMillis() % 1000L); ms = System.currentTimeMillis() } }
++    NowCard(pal, data, nowState(data, ms), today)

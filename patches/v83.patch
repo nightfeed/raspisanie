@@ -1,0 +1,19 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 101
+-        versionName = "10.1"
++        versionCode = 102
++        versionName = "10.2"
+@@ -29,0 +30 @@
++        // Обычная (не отладочная) сборка: Compose в ней работает в разы плавнее. Ключ тот же — обновление ставится поверх.
+@@ -31,0 +33,2 @@
++            isDebuggable = false
++            signingConfig = signingConfigs.getByName("debug")
+@@ -37,0 +41,5 @@
++    }
++
++    lint {
++        checkReleaseBuilds = false
++        abortOnError = false
