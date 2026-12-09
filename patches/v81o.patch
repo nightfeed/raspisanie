@@ -1,0 +1,378 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/ClassScreen.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/ClassScreen.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ClassScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ClassScreen.kt
+@@ -54 +53,0 @@
+-private val MONS = arrayOf("янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек")
+@@ -118 +117 @@
+-    fun toast(c: Context, t: String) = Toast.makeText(c, t, Toast.LENGTH_SHORT).show()
++    fun toast(@Suppress("UNUSED_PARAMETER") c: Context, t: String) = NativeHost.toast(t)
+@@ -186 +185,2 @@
+-private fun daysTo(d: Calendar): Int = Math.round((d.timeInMillis - today0().timeInMillis) / 864e5).toInt()
++private fun daysTo(d: Calendar): Int = daysTo(d.timeInMillis)
++private fun daysToX(d: Calendar): Int = Math.round((d.timeInMillis - today0().timeInMillis) / 864e5).toInt()
+@@ -275 +275 @@
+-            Tile(pal, null, "Ассистент", "спроси или поручи что угодно", orb = true) { NativeHost.web("aiOpen()") }
++            Tile(pal, null, "Ассистент", "спроси или поручи что угодно", orb = true) { NativeHost.open(Ov.Ai) }
+@@ -307 +307 @@
+-            ) { NativeHost.web("admOpen()") }
++            ) { NativeHost.open(Ov.Admin) }
+@@ -314 +314 @@
+-                NativeHost.web("chatOpen()")
++                NativeHost.open(Ov.Chat)
+@@ -333 +333 @@
+-                    NativeHost.web("hwOpen(${JSONObject.quote(g.subj)},${JSONObject.quote(g.date)},\"\")")
++                    NativeHost.open(Ov.Hw(g.subj, g.date, ""))
+@@ -342 +342 @@
+-        for (x in up.take(25)) item {
++        for ((xi, x) in up.take(25).withIndex()) item {
+@@ -345 +345 @@
+-            CardBox(pal) {
++            CardBox(pal, Modifier.appear(xi)) {
+@@ -409 +409 @@
+-                            if (res != null) Box(Modifier.fillMaxWidth(pc / 100f).height(42.dp).background(pal.pink.copy(alpha = .28f)))
++                            if (res != null) { val pa by androidx.compose.animation.core.animateFloatAsState(pc / 100f, androidx.compose.animation.core.spring(dampingRatio = .8f, stiffness = 120f), label = "pc"); Box(Modifier.fillMaxWidth(pa).height(42.dp).background(pal.pink.copy(alpha = .28f))) }
+@@ -544 +544 @@
+-    CardBox(pal, Modifier.clickable(onClick = onClick)) {
++    CardBox(pal, Modifier.bounceClick(scale = .97f) { onClick() }) {
+@@ -549 +549 @@
+-            ) { Box(Modifier.size(30.dp).clip(CircleShape).background(Brush.sweepGradient(listOf(Color(0xFFFF4FA3), Color(0xFF8B5CF6), Color(0xFF38BDF8), Color(0xFF5FE0C0), Color(0xFFFF4FA3))))) }
++            ) { Orb(30.dp, spin = false) }
+@@ -566,26 +565,0 @@
+-private fun Sec(pal: Pal, t: String, btn: String? = null, onBtn: () -> Unit = {}) {
+-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+-        Text(t.uppercase(), color = pal.mut, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+-        if (btn != null) SmallBtn(pal, btn, onBtn)
+-    }
+-}
+-
+-@Composable
+-private fun SmallBtn(pal: Pal, t: String, onClick: () -> Unit) {
+-    Box(
+-        Modifier.clip(RoundedCornerShape(10.dp)).background(pal.card2).border(1.dp, pal.line, RoundedCornerShape(10.dp)).clickable(onClick = onClick)
+-            .padding(horizontal = 10.dp, vertical = 6.dp),
+-    ) { Text(t, color = pal.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+-}
+-
+-@Composable
+-private fun Msg(pal: Pal, t: String, btn: String?, onBtn: () -> Unit) {
+-    CardBox(pal) {
+-        Column {
+-            Text(t, color = pal.mut, fontSize = 14.sp)
+-            if (btn != null) Box(Modifier.padding(top = 10.dp)) { SmallBtn(pal, btn, onBtn) }
+-        }
+-    }
+-}
+-
+-@Composable
+@@ -601 +575 @@
+-    CardBox(pal, Modifier.clickable(onClick = onClick)) {
++    CardBox(pal, Modifier.bounceClick(scale = .97f) { onClick() }) {
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+@@ -42,0 +43,6 @@
++import androidx.compose.animation.animateColorAsState
++import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.animation.core.spring
++import androidx.compose.runtime.mutableStateMapOf
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.graphics.graphicsLayer
+@@ -60 +66 @@
+-private fun fmt(sec: Int): String { val m = sec / 60; val s = sec % 60; return "%d:%02d".format(m, s) }
++private fun fmt(sec: Int): String { val h = sec / 3600; val m = sec % 3600 / 60; val s = sec % 60; return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s) }
+@@ -93,0 +100,11 @@
++    val ctx = LocalContext.current
++    val wk = NData.iso(week)
++    val shown by NativeHost.shown
++    LaunchedEffect(wk, shown) {
++        if (!Gate.enabled(ctx)) return@LaunchedEffect
++        val r = api(ctx, "hw?from=$wk&to=${NData.iso(addDays(week, 6))}")
++        if (r.optBoolean("ok")) {
++            HwCount.map.clear()
++            r.optJSONArray("hw")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { h -> val k = h.optString("date") + "|" + h.optString("skey"); HwCount.map[k] = (HwCount.map[k] ?: 0) + 1 } }
++        }
++    }
+@@ -132,0 +150,2 @@
++                    val bgc by animateColorAsState(if (on) pal.pink else pal.card, label = "d")
++                    val sc by animateFloatAsState(if (on) 1.06f else 1f, spring(dampingRatio = .5f, stiffness = 500f), label = "s")
+@@ -134,2 +153,2 @@
+-                        Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(12.dp))
+-                            .background(if (on) pal.pink else pal.card)
++                        Modifier.weight(1f).height(54.dp).graphicsLayer { scaleX = sc; scaleY = sc }.clip(RoundedCornerShape(12.dp))
++                            .background(bgc)
+@@ -137 +156 @@
+-                            .clickable { sel = i },
++                            .bounceClick { if (sel != i) { NativeHost.haptic(); sel = i } },
+@@ -151 +170,6 @@
+-            LessonRow(pal, i, l, cur, past)
++            val dIso = NData.iso(day)
++            Box(Modifier.appear(i, dIso)) {
++                LessonRow(pal, i, l, cur, past, HwCount.map["$dIso|${skey(l.subject)}"] ?: 0) {
++                    NativeHost.open(Ov.Hw(l.subject, dIso, if (data.hasDays) l.hw else ""))
++                }
++            }
+@@ -237,0 +262 @@
++        val p by animateFloatAsState(prog.coerceIn(0f, 1f), spring(stiffness = 60f), label = "p")
+@@ -240 +265 @@
+-            Box(Modifier.fillMaxWidth(prog.coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(c))
++            Box(Modifier.fillMaxWidth(p).height(6.dp).clip(RoundedCornerShape(3.dp)).background(c))
+@@ -265 +290 @@
+-private fun LessonRow(pal: Pal, i: Int, l: NLesson, cur: Boolean, past: Boolean) {
++private fun LessonRow(pal: Pal, i: Int, l: NLesson, cur: Boolean, past: Boolean, hwN: Int, onClick: () -> Unit) {
+@@ -268 +293 @@
+-        Modifier.fillMaxWidth().clip(shape)
++        Modifier.fillMaxWidth().bounceClick(scale = .97f) { onClick() }.clip(shape)
+@@ -281,0 +307 @@
++            if (hwN > 0) Text("📷 ДЗ от класса: $hwN", color = pal.mint, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 3.dp))
+@@ -291,0 +318,7 @@
++
++
++/** Сколько фото ДЗ выложил класс к урокам этой недели: «дата|предмет» → число. */
++object HwCount { val map = mutableStateMapOf<String, Int>() }
++
++/** Ключ предмета как у сервера: только буквы и цифры, ё → е. */
++fun skey(s: String) = s.lowercase(java.util.Locale("ru")).replace('ё', 'е').filter { it.isLetterOrDigit() }
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+@@ -34,0 +35,11 @@
++import androidx.compose.runtime.setValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.mutableIntStateOf
++import androidx.compose.runtime.mutableFloatStateOf
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.animation.animateColorAsState
++import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.animation.core.spring
++import androidx.compose.material3.Slider
++import androidx.compose.material3.SliderDefaults
++import androidx.compose.ui.graphics.graphicsLayer
+@@ -70,2 +81,2 @@
+-    fun set(c: Context, k: String, v: String) {
+-        val j = json(c).put(k, v)
++    fun set(c: Context, k: String, v: String, num: Boolean = false) {
++        val j = if (num) json(c).put(k, v.toInt()) else json(c).put(k, v)
+@@ -83 +94 @@
+-/** Настройки — нативный лист снизу (вместо старого окна страницы, которое тормозило). */
++/** Настройки — лист снизу. */
+@@ -86,56 +97,12 @@
+-fun SettingsSheet(pal: Pal, data: NData, open: Boolean, ctx: Context) {
+-    AnimatedVisibility(open, enter = fadeIn(tween(180)), exit = fadeOut(tween(160))) {
+-        Box(
+-            Modifier.fillMaxSize().background(Color(0x99000000))
+-                .clickable(remember { MutableInteractionSource() }, null) { NativeHost.closeSettings() }
+-        )
+-    }
+-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+-        AnimatedVisibility(
+-            open,
+-            enter = slideInVertically(tween(260)) { it },
+-            exit = slideOutVertically(tween(200)) { it },
+-        ) {
+-            val style = ThemeStore.get(ctx, "style", "grad")
+-            val accent = ThemeStore.get(ctx, "accent", "#e0388f")
+-            val fx = ThemeStore.get(ctx, "fx", "stars")
+-            Column(
+-                Modifier.fillMaxWidth().heightIn(max = 640.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+-                    .background(pal.card2).clickable(remember { MutableInteractionSource() }, null) {}
+-                    .verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 22.dp),
+-            ) {
+-                Box(Modifier.align(Alignment.CenterHorizontally).size(width = 40.dp, height = 4.dp).clip(CircleShape).background(pal.line))
+-                Spacer(Modifier.height(14.dp))
+-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-                    Btn(pal, "🧮 Решатель", Modifier.weight(1f)) { NativeHost.closeSettings(); NativeHost.goWeb(3) }
+-                    Btn(pal, "🌐 Браузер", Modifier.weight(1f)) { NativeHost.closeSettings(); NativeHost.goWeb(5) }
+-                }
+-                Text("Оформление", color = pal.ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
+-
+-                H(pal, "Стиль")
+-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-                    for ((k, n) in STYLES) {
+-                        val on = k == style
+-                        Column(
+-                            Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(pal.card)
+-                                .border(if (on) 2.dp else 1.dp, if (on) pal.pink else pal.line, RoundedCornerShape(14.dp))
+-                                .clickable { ThemeStore.set(ctx, "style", k); NativeHost.themeChanged() }.padding(8.dp),
+-                            horizontalAlignment = Alignment.CenterHorizontally,
+-                        ) {
+-                            StylePreview(pal, k)
+-                            Text(n, color = pal.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+-                        }
+-                    }
+-                }
+-
+-                H(pal, "Цвет")
+-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+-                    for (c in COLORS) {
+-                        val on = c.equals(accent, true)
+-                        Box(
+-                            Modifier.size(38.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor(c)))
+-                                .border(if (on) 3.dp else 0.dp, if (on) pal.ink else Color.Transparent, CircleShape)
+-                                .clickable { ThemeStore.set(ctx, "accent", c); NativeHost.themeChanged() }
+-                        )
+-                    }
+-                }
++fun SettingsSheet(pal: Pal, data: NData, ctx: Context) {
++    var tick by remember { mutableIntStateOf(0) }
++    val style = remember(tick) { ThemeStore.get(ctx, "style", "grad") }
++    val accent = remember(tick) { ThemeStore.get(ctx, "accent", "#e0388f") }
++    val fx = remember(tick) { ThemeStore.get(ctx, "fx", "stars") }
++    fun set(k: String, v: String) { ThemeStore.set(ctx, k, v); tick++; NativeHost.haptic(); NativeHost.themeChanged() }
++    SheetBody {
++        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++            Btn(pal, "🧮 Решатель", Modifier.weight(1f)) { NativeHost.closeSettings(); NativeHost.open(Ov.Solver) }
++            Btn(pal, "🌐 Браузер", Modifier.weight(1f)) { NativeHost.browser() }
++        }
++        Text("Оформление", color = pal.ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
+@@ -143,11 +110,12 @@
+-                H(pal, "Эффект фона")
+-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+-                    for ((k, n) in FX) {
+-                        val on = k == fx
+-                        Box(
+-                            Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) pal.pink else pal.card)
+-                                .border(1.dp, if (on) pal.pink else pal.line, RoundedCornerShape(12.dp))
+-                                .clickable { ThemeStore.set(ctx, "fx", k); NativeHost.themeChanged() }
+-                                .padding(horizontal = 12.dp, vertical = 9.dp),
+-                        ) { Text(n, color = if (on) pal.on else pal.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+-                    }
++        H(pal, "Стиль")
++        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++            for ((k, n) in STYLES) {
++                val on = k == style
++                val bc by animateColorAsState(if (on) pal.pink else pal.line, label = "b")
++                Column(
++                    Modifier.weight(1f).bounceClick { set("style", k) }.clip(RoundedCornerShape(14.dp)).background(pal.card)
++                        .border(if (on) 2.dp else 1.dp, bc, RoundedCornerShape(14.dp)).padding(8.dp),
++                    horizontalAlignment = Alignment.CenterHorizontally,
++                ) {
++                    StylePreview(pal, k)
++                    Text(n, color = pal.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+@@ -155,4 +123,2 @@
+-                Text("Эффект виден на разделах «Класс» и «Профиль» и на виджете.", color = pal.mut, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+-
+-                H(pal, "Свой фон")
+-                Btn(pal, "🎨 Нарисовать или 🖼 выбрать из галереи", Modifier.fillMaxWidth()) { NativeHost.closeSettings(); NativeHost.webBg() }
++            }
++        }
+@@ -160,23 +126,9 @@
+-                H(pal, "BilimClass")
+-                val t = if (data.fetchedAt > 0) Calendar.getInstance().apply { timeInMillis = data.fetchedAt } else null
+-                val now = Calendar.getInstance()
+-                val whenTxt = t?.let {
+-                    (if (it.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR) && it.get(Calendar.YEAR) == now.get(Calendar.YEAR)) "сегодня"
+-                    else "${it.get(Calendar.DAY_OF_MONTH)} ${MON[it.get(Calendar.MONTH)]}") + " в %02d:%02d".format(it.get(Calendar.HOUR_OF_DAY), it.get(Calendar.MINUTE))
+-                } ?: ""
+-                val st = when {
+-                    !data.connected -> "Не подключено. Нажми «Войти», войди своим логином и паролем BilimClass — оценки и задания будут обновляться сами (в фоне примерно раз в 30 минут)."
+-                    data.status == "login" -> "Вход в BilimClass истёк — нажми «Войти заново»." + if (whenTxt.isNotEmpty()) " Последние данные: $whenTxt." else ""
+-                    data.status == "fail" -> "Не получилось обновить (нет интернета?)." + if (whenTxt.isNotEmpty()) " Последние данные: $whenTxt." else ""
+-                    data.status == "running" -> "Обновляю…"
+-                    else -> "Подключено ✓ · обновлено $whenTxt"
+-                }
+-                Text(st, color = pal.mut, fontSize = 13.sp)
+-                Spacer(Modifier.height(10.dp))
+-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-                    if (data.connected) Btn(pal, "Обновить сейчас", Modifier.weight(1f)) { NativeHost.sync() }
+-                    Btn(pal, if (data.connected) "Войти заново" else "Войти в BilimClass", Modifier.weight(1f)) { NativeHost.bilim() }
+-                }
+-                if (data.connected) Text(
+-                    "Отключить BilimClass", color = Color(0xFFFF8F7A), fontSize = 13.sp,
+-                    modifier = Modifier.padding(top = 12.dp).clickable { NativeHost.disconnect() },
++        H(pal, "Цвет")
++        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
++            for (c in COLORS) {
++                val on = c.equals(accent, true)
++                val sc by animateFloatAsState(if (on) 1.15f else 1f, spring(dampingRatio = .4f, stiffness = 500f), label = "c")
++                Box(
++                    Modifier.size(38.dp).graphicsLayer { scaleX = sc; scaleY = sc }.clip(CircleShape).background(Color(android.graphics.Color.parseColor(c)))
++                        .border(if (on) 3.dp else 0.dp, if (on) pal.ink else Color.Transparent, CircleShape)
++                        .bounceClick(scale = .85f) { set("accent", c) }
+@@ -183,0 +136,2 @@
++            }
++        }
+@@ -185,5 +139,4 @@
+-                H(pal, "Приложение")
+-                Row(verticalAlignment = Alignment.CenterVertically) {
+-                    Text("Версия ${NativeHost.version()}", color = pal.mut, fontSize = 13.sp, modifier = Modifier.weight(1f))
+-                    Btn(pal, "Проверить обновления") { NativeHost.checkUpdates() }
+-                }
++        H(pal, "Эффект фона")
++        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
++            for ((k, n) in FX) SmallBtn(pal, n, on = k == fx) { set("fx", k) }
++        }
+@@ -191,5 +144,10 @@
+-                Spacer(Modifier.height(18.dp))
+-                Box(
+-                    Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(16.dp)).background(pal.pink).clickable { NativeHost.closeSettings() },
+-                    contentAlignment = Alignment.Center,
+-                ) { Text("Готово", color = pal.on, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold) }
++        H(pal, "Свой фон")
++        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++            Btn(pal, "🎨 Нарисовать", Modifier.weight(1f)) { NativeHost.closeSettings(); NativeHost.open(Ov.Draw) }
++            Btn(pal, bgBtn, Modifier.weight(1f)) { NativeHost.act?.pickBg() }
++        }
++        val hasBg = remember(tick, data) { (NativeHost.act?.getDrawing() ?: "").isNotEmpty() }
++        LaunchedEffect(Unit) {
++            NativeHost.bgPicked.collect { st ->
++                bgBtn = when (st) { "loading" -> "⏳ Загружаю…"; "ok" -> "🖼 Из галереи"; else -> "🖼 Не получилось" }
++                if (st != "loading") tick++
+@@ -197,0 +156,45 @@
++        if (hasBg) {
++            var dim by remember { mutableFloatStateOf(ThemeStore.json(ctx).optInt("dim", 30).toFloat()) }
++            Text("Затемнение фона: ${dim.toInt()}%", color = pal.mut, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
++            Slider(dim, { dim = it }, valueRange = 0f..90f, onValueChangeFinished = { ThemeStore.set(ctx, "dim", dim.toInt().toString(), num = true); NativeHost.themeChanged() },
++                colors = SliderDefaults.colors(thumbColor = pal.pink, activeTrackColor = pal.pink, inactiveTrackColor = pal.line))
++            Text("🗑 Убрать свой фон", color = Color(0xFFFF8F7A), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp).bounceClick { NativeHost.act?.saveDrawing(""); tick++; NativeHost.themeChanged() })
++        }
++
++        H(pal, "BilimClass")
++        val t = if (data.fetchedAt > 0) Calendar.getInstance().apply { timeInMillis = data.fetchedAt } else null
++        val now = Calendar.getInstance()
++        val whenTxt = t?.let {
++            (if (it.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR) && it.get(Calendar.YEAR) == now.get(Calendar.YEAR)) "сегодня"
++            else "${it.get(Calendar.DAY_OF_MONTH)} ${MON[it.get(Calendar.MONTH)]}") + " в %02d:%02d".format(it.get(Calendar.HOUR_OF_DAY), it.get(Calendar.MINUTE))
++        } ?: ""
++        val syncSt by NativeHost.syncState
++        val st = when {
++            !data.connected -> "Не подключено. Нажми «Войти», войди своим логином и паролем BilimClass — оценки и задания будут обновляться сами (в фоне примерно раз в 30 минут)."
++            syncSt == "running" || data.status == "running" -> "Обновляю…"
++            data.status == "login" -> "Вход в BilimClass истёк — нажми «Войти заново»." + if (whenTxt.isNotEmpty()) " Последние данные: $whenTxt." else ""
++            data.status == "fail" -> "Не получилось обновить (нет интернета?)." + if (whenTxt.isNotEmpty()) " Последние данные: $whenTxt." else ""
++            else -> "Подключено ✓ · обновлено $whenTxt"
++        }
++        Text(st, color = pal.mut, fontSize = 13.sp)
++        Spacer(Modifier.height(10.dp))
++        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++            if (data.connected) Btn(pal, "Обновить сейчас", Modifier.weight(1f)) { NativeHost.sync() }
++            Btn(pal, if (data.connected) "Войти заново" else "Войти в BilimClass", Modifier.weight(1f)) { NativeHost.bilim() }
++        }
++        if (data.connected) {
++            var sure by remember { mutableStateOf(false) }
++            Text(
++                if (sure) "Точно отключить? Нажми ещё раз" else "Отключить BilimClass", color = Color(0xFFFF8F7A), fontSize = 13.sp,
++                modifier = Modifier.padding(top = 12.dp).bounceClick { if (!sure) sure = true else { sure = false; NativeHost.disconnect() } },
++            )
++        }
++
++        H(pal, "Приложение")
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            Text("Версия ${NativeHost.version()}", color = pal.mut, fontSize = 13.sp, modifier = Modifier.weight(1f))
++            Btn(pal, "Проверить обновления") { NativeHost.toast("Проверяю…"); NativeHost.checkUpdates() }
++        }
++
++        Spacer(Modifier.height(18.dp))
++        Btn(pal, "Готово", Modifier.fillMaxWidth(), kind = 0) { NativeHost.closeSettings() }
+@@ -201,2 +204 @@
+-@Composable
+-private fun H(pal: Pal, t: String) = Text(t, color = pal.mut, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
++private var bgBtn by mutableStateOf("🖼 Из галереи")
+@@ -205,7 +207 @@
+-private fun Btn(pal: Pal, t: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+-    Box(
+-        modifier.clip(RoundedCornerShape(12.dp)).background(pal.card).border(1.dp, pal.line, RoundedCornerShape(12.dp))
+-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 11.dp),
+-        contentAlignment = Alignment.Center,
+-    ) { Text(t, color = pal.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+-}
++private fun H(pal: Pal, t: String) = Text(t, color = pal.mut, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))

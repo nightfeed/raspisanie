@@ -1,0 +1,6 @@
+app/src/main/java/kz/school/raspisanie8d/MainActivity.java
+app/src/main/java/kz/school/raspisanie8d/NativeUi.kt
+app/src/main/assets/index.html
+app/src/main/assets/ai.js
+app/src/main/assets/ai.css
+app/src/main/assets/fonts
