@@ -1,0 +1,137 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -2,0 +3 @@
++import androidx.compose.ui.draw.drawWithCache
+@@ -141,0 +143,8 @@
++            // «Аура»: почти чёрный фон, мягкие слои вместо рамок, акцент — светом, а не заливкой
++            if (style == "aura") return Pal(
++                bg = if (gray) Color(0xFF07070A) else hsl(h, 22 * k, 4f), bg2 = hsl(h, 40 * k, 14f), card = hsl(h, 14 * k, 9f), card2 = hsl(h, 14 * k, 12.5f),
++                tonal = hsl(h, 38 * k, 15f), line = hsl(h, 12 * k, 18f), ink = Color(0xFFF5F3F8), mut = hsl(h, 8 * k, 63f),
++                pink = Color(acc), pink2 = if (gray) Color(0xFF8A8A8A) else hsl(h + 35, sat, 58f),
++                mint = if (mintNear) Color.White else Color(0xFF5FE0C0), on = if (l0 > 62) Color(0xFF14121A) else Color.White,
++                style = style,
++            )
+@@ -399,3 +408,7 @@
+-            Text("$wd, ${c.get(Calendar.DAY_OF_MONTH)} $mon", color = pal.mut, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+-            Spacer(Modifier.height(6.dp))
+-            Text(
++            Text("$wd, ${c.get(Calendar.DAY_OF_MONTH)} $mon", color = if (pal.style == "aura") pal.pink else pal.mut, fontSize = if (pal.style == "aura") 13.sp else 15.sp, fontWeight = FontWeight.Bold,
++                letterSpacing = if (pal.style == "aura") .6.sp else androidx.compose.ui.unit.TextUnit.Unspecified)
++            Spacer(Modifier.height(if (pal.style == "aura") 2.dp else 6.dp))
++            if (pal.style == "aura") Text(
++                title, fontSize = 34.sp, lineHeight = 37.sp, fontWeight = FontWeight.Black, letterSpacing = (-.8).sp,
++                style = TextStyle(brush = remember(pal) { Brush.linearGradient(listOf(pal.ink, pal.ink, pal.mut)) }),
++            ) else Text(
+@@ -410 +423 @@
+-            }.clip(CircleShape).background(pal.card2),
++            }.clip(CircleShape).background(pal.card2).then(if (pal.style == "aura") Modifier.border(1.dp, auraEdge(pal), CircleShape) else Modifier),
+@@ -453,0 +467,2 @@
++    val aura = pal.style == "aura"
++    val navShape = RoundedCornerShape(if (aura) 32.dp else 24.dp)
+@@ -455 +470 @@
+-        modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp).fillMaxWidth().height(64.dp)
++        modifier.padding(start = if (aura) 18.dp else 12.dp, end = if (aura) 18.dp else 12.dp, bottom = 12.dp).fillMaxWidth().height(if (aura) 62.dp else 64.dp)
+@@ -457,2 +472,3 @@
+-            .clip(RoundedCornerShape(24.dp))
+-            .background(pal.card2).border(1.dp, pal.line, RoundedCornerShape(24.dp)).padding(6.dp)
++            .clip(navShape)
++            .then(if (aura) Modifier.background(Brush.verticalGradient(listOf(pal.card2, pal.card))).border(1.dp, auraEdge(pal), navShape)
++                  else Modifier.background(pal.card2).border(1.dp, pal.line, navShape)).padding(6.dp)
+@@ -509 +525 @@
+-                val cr = androidx.compose.ui.geometry.CornerRadius(18.dp.toPx() + p * 4.dp.toPx())
++                val cr = androidx.compose.ui.geometry.CornerRadius((if (aura) 26.dp else 18.dp).toPx() + p * 4.dp.toPx())
+@@ -511 +527,6 @@
+-                drawRoundRect(
++                if (aura) {
++                    // «Аура»: капля — мягкое свечение акцента с тонкой кромкой, без плотной заливки
++                    drawRoundRect(Brush.verticalGradient(listOf(pal.pink.copy(alpha = .30f * a + .1f), pal.pink.copy(alpha = .12f * a + .05f)), startY = tl.y, endY = tl.y + sz.height),
++                        topLeft = tl, size = sz, cornerRadius = cr)
++                    drawRoundRect(pal.pink.copy(alpha = .45f * a + .2f * p), topLeft = tl, size = sz, cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
++                } else drawRoundRect(
+@@ -535 +556 @@
+-                    val tint by androidx.compose.animation.animateColorAsState(if (on) pal.on else pal.mut, tween(160), label = "tint")
++                    val tint by androidx.compose.animation.animateColorAsState(if (on) (if (aura) pal.ink else pal.on) else pal.mut, tween(160), label = "tint")
+@@ -546 +567 @@
+-                    Text(item.label, color = pal.on, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
++                    Text(item.label, color = if (aura) pal.ink else pal.on, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+@@ -571,0 +593,5 @@
++    if (pal.style == "aura") {
++        val shape = RoundedCornerShape(22.dp)
++        Box(modifier.fillMaxWidth().clip(shape).background(auraFill(pal)).border(1.dp, auraEdge(pal), shape).padding(horizontal = 16.dp, vertical = 14.dp)) { content() }
++        return
++    }
+@@ -581,0 +608 @@
++    if (pal.style == "aura") { AuraHero(pal, content); return }
+@@ -604,0 +632,23 @@
++/** «Аура»: главная карточка — тёмное стекло, под которым светятся два пятна акцента.
++ *  Свет рисуется один раз (drawWithCache) и не анимируется — карточка не перерисовывается каждый кадр. */
++@Composable
++private fun AuraHero(pal: Pal, content: @Composable () -> Unit) {
++    val shape = RoundedCornerShape(28.dp)
++    Box(
++        Modifier.fillMaxWidth().clip(shape).background(pal.card).drawWithCache {
++            val r1 = size.maxDimension * .75f; val c1 = Offset(size.width * .08f, -size.height * .15f)
++            val r2 = size.maxDimension * .6f; val c2 = Offset(size.width * 1.02f, size.height * 1.1f)
++            val g1 = Brush.radialGradient(listOf(pal.pink.copy(alpha = .55f), pal.pink.copy(alpha = .12f), Color.Transparent), center = c1, radius = r1)
++            val g2 = Brush.radialGradient(listOf(pal.pink2.copy(alpha = .40f), Color.Transparent), center = c2, radius = r2)
++            val gloss = Brush.verticalGradient(listOf(Color.White.copy(alpha = .06f), Color.Transparent), endY = size.height * .5f)
++            onDrawBehind { drawRect(g1); drawRect(g2); drawRect(gloss) }
++        }.border(1.dp, auraEdge(pal), shape).padding(22.dp)
++    ) { content() }
++}
++
++/** «Аура»: заливка карточки — сверху чуть светлее (свет падает сверху). */
++fun auraFill(pal: Pal): Brush = Brush.verticalGradient(listOf(pal.card2, pal.card))
++
++/** «Аура»: кромка — светлая сверху, растворяется книзу. Вместо плоской рамки. */
++fun auraEdge(pal: Pal): Brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = .13f), pal.line.copy(alpha = .35f), Color.White.copy(alpha = .03f)))
++
+@@ -622,0 +673,2 @@
++    val aura = pal.style == "aura"
++    val bs = RoundedCornerShape(if (aura) 16.dp else 14.dp)
+@@ -624,2 +676,2 @@
+-        modifier.bounceClick(enabled) { onClick() }.clip(RoundedCornerShape(14.dp)).background(if (enabled) bg else bg.copy(alpha = .5f))
+-            .then(if (kind == 1) Modifier.border(1.dp, pal.line, RoundedCornerShape(14.dp)) else Modifier)
++        modifier.bounceClick(enabled) { onClick() }.clip(bs).background(if (enabled) bg else bg.copy(alpha = .5f))
++            .then(if (kind == 1) Modifier.border(1.dp, if (aura) auraEdge(pal) else SolidColor(pal.line), bs) else Modifier)
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+@@ -2,0 +3,2 @@
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.SolidColor
+@@ -358 +360,2 @@
+-    val shape = RoundedCornerShape(if (pal.style == "minimal") 4.dp else 16.dp)
++    val aura = pal.style == "aura"
++    val shape = RoundedCornerShape(if (pal.style == "minimal") 4.dp else if (aura) 20.dp else 16.dp)
+@@ -361,2 +364,4 @@
+-            .background(if (cur) pal.tonal else if (pal.style == "material") pal.card2 else pal.card)
+-            .border(if (cur) 2.dp else 1.dp, if (cur) pal.pink else pal.line, shape)
++            .then(if (aura) Modifier.background(if (cur) Brush.horizontalGradient(listOf(pal.pink.copy(alpha = .22f), pal.card2)) else auraFill(pal))
++                    .border(1.dp, if (cur) SolidColor(pal.pink.copy(alpha = .7f)) else auraEdge(pal), shape)
++                  else Modifier.background(if (cur) pal.tonal else if (pal.style == "material") pal.card2 else pal.card)
++                    .border(if (cur) 2.dp else 1.dp, if (cur) pal.pink else pal.line, shape))
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+@@ -2,0 +3,3 @@
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.draw.drawBehind
++import androidx.compose.foundation.horizontalScroll
+@@ -68 +71 @@
+-private val STYLES = listOf("grad" to "Градиент", "material" to "Material 3", "glass" to "Liquid Glass", "minimal" to "Минимализм")
++private val STYLES = listOf("aura" to "✦ Аура", "grad" to "Градиент", "material" to "Material 3", "glass" to "Liquid Glass", "minimal" to "Минимализм")
+@@ -111 +114 @@
+-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+@@ -116 +119 @@
+-                    Modifier.weight(1f).bounceClick { set("style", k) }.clip(RoundedCornerShape(14.dp)).background(pal.card)
++                    Modifier.width(96.dp).bounceClick { set("style", k) }.clip(RoundedCornerShape(14.dp)).background(pal.card)
+@@ -237,0 +241,6 @@
++            }
++            "aura" -> Column {
++                Box(Modifier.fillMaxWidth().height(24.dp).clip(RoundedCornerShape(10.dp)).background(pal.card2).drawBehind {
++                    drawCircle(Brush.radialGradient(listOf(pal.pink.copy(alpha = .7f), Color.Transparent), center = Offset(0f, 0f), radius = size.width * .8f), size.width * .8f, Offset(0f, 0f))
++                }.border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = .2f), Color.Transparent)), RoundedCornerShape(10.dp)))
++                Spacer(Modifier.height(4.dp)); Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(pal.card2))
