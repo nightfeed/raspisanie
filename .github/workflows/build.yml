@@ -49,6 +49,12 @@ jobs:
         run: |
           if [ -d overlay ]; then cp -rv overlay/. Raspisanie8D/; fi
 
+      # Файлы, которых больше нет (старый Java/WebView-интерфейс) — убираем из проекта.
+      - name: Удалённые файлы
+        run: |
+          if [ -f removed.txt ]; then while read -r f; do [ -n "$f" ] && rm -rfv "Raspisanie8D/$f"; done < removed.txt; fi
+          true
+
       # Адрес сервера регистрации и имя бота — из Settings → Secrets and variables → Actions → Variables.
       # Если переменных нет, регистрация в приложении выключена.
       - name: Настройки регистрации
