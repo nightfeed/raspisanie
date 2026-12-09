@@ -1,0 +1,36 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -331 +331,2 @@
+-                    Modifier.fillMaxWidth().heightIn(max = 700.dp).animateContentSize(spring(dampingRatio = 1f, stiffness = 500f))
++                    // высота плавно меняется, только когда лист уже доехал — во время въезда она не «прыгает»
++                    Modifier.fillMaxWidth().heightIn(max = 700.dp).then(if (st.isIdle) Modifier.animateContentSize(spring(dampingRatio = 1f, stiffness = 500f)) else Modifier)
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Hw.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Hw.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Hw.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Hw.kt
+@@ -66 +66,3 @@
+-    var list by remember { mutableStateOf<List<JSONObject>?>(null) }
++    // если уже знаем, что ДЗ нет, сразу пишем «пока никто не выложил» — лист не прыгает по высоте после загрузки
++    val known = remember { HwCount.known(o.date, o.subj) }
++    var list by remember { mutableStateOf<List<JSONObject>?>(if (known == 0) emptyList() else null) }
+@@ -143 +145,4 @@
+-                    L == null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { repeat(2) { Shimmer(pal, Modifier.fillMaxWidth().height(90.dp)) } }
++                    L == null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
++                        if (known == null) Shimmer(pal, Modifier.fillMaxWidth().height(64.dp))
++                        else repeat(known.coerceAtMost(2)) { Shimmer(pal, Modifier.fillMaxWidth().height(170.dp)) }
++                    }
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+@@ -122 +122 @@
+-            HwCount.map.clear()
++            HwCount.map.clear(); HwCount.from = wk; HwCount.to = NData.iso(addDays(week, 6))
+@@ -391 +391,7 @@
+-object HwCount { val map = mutableStateMapOf<String, Int>() }
++object HwCount {
++    val map = mutableStateMapOf<String, Int>()
++    /** За какие даты счётчики уже пришли с сервера: внутри — нет ключа значит 0. */
++    var from = ""; var to = ""
++    /** Сколько ДЗ к уроку, если известно, иначе null. */
++    fun known(date: String, subj: String): Int? = map["$date|${skey(subj)}"] ?: if (from.isNotEmpty() && date >= from && date <= to) 0 else null
++}
