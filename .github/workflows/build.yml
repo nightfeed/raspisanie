@@ -70,7 +70,14 @@ jobs:
         run: |
           set -o pipefail
           chmod +x gradlew
-          ./gradlew assembleRelease 2>&1 | tee ../build.log
+          # Maven Central иногда отвечает 429 (слишком много запросов) — тогда ждём и пробуем ещё раз.
+          ok=0
+          for i in 1 2 3; do
+            if ./gradlew assembleRelease 2>&1 | tee ../build.log; then ok=1; break; fi
+            grep -qE "status code 429|Could not GET|Could not resolve" ../build.log || break
+            echo "сеть подвела, повтор через 90 с"; sleep 90
+          done
+          [ $ok = 1 ]
 
       # Если сборка упала — лог кладётся в ветку ci-log, чтобы его можно было прочитать без входа в Actions.
       - name: Лог ошибки сборки
