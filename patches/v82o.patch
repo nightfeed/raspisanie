@@ -1,0 +1,392 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Ai.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Ai.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Ai.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Ai.kt
+@@ -74,0 +75 @@
++import androidx.compose.ui.platform.LocalContext
+@@ -114,0 +116 @@
++    var autoScroll = false
+@@ -234 +236,13 @@
+-    LaunchedEffect(AiS.msgs.size) { if (AiS.msgs.isNotEmpty()) list.animateScrollToItem(AiS.msgs.size - 1) }
++    // за ответом едем вниз, только пока ты сам внизу: потянул вверх — лента стоит, вернулся вниз — снова едет
++    var follow by remember { mutableStateOf(true) }
++    LaunchedEffect(list) {
++        androidx.compose.runtime.snapshotFlow { list.isScrollInProgress to list.canScrollForward }.collect { (moving, more) ->
++            if (moving && !AiS.autoScroll) follow = !more
++        }
++    }
++    suspend fun toEnd(anim: Boolean) {
++        if (AiS.msgs.isEmpty()) return
++        AiS.autoScroll = true
++        try { if (anim) list.animateScrollToItem(AiS.msgs.size - 1, 100000) else list.scrollToItem(AiS.msgs.size - 1, 100000) } finally { AiS.autoScroll = false }
++    }
++    LaunchedEffect(AiS.msgs.size) { if (AiS.msgs.isNotEmpty()) { follow = true; toEnd(true) } }
+@@ -236 +250,3 @@
+-    LaunchedEffect(last?.raw?.length, last?.th?.length) { if (AiS.gen && AiS.msgs.isNotEmpty()) list.scrollToItem(AiS.msgs.size - 1, 100000) }
++    LaunchedEffect(last?.raw?.length, last?.th?.length) { if (AiS.gen && follow) toEnd(false) }
++    var sheetShown by remember { mutableStateOf("") }
++    if (sheet.isNotEmpty()) sheetShown = sheet
+@@ -274 +290,9 @@
+-                        Box(Modifier.appear(0, m)) { if (m.user) UserBubble(pal, m) else Answer(pal, ctx, m) }
++                        Box(Modifier.appear(0, m)) { if (m.user) UserBubble(pal, ctx, m) else Answer(pal, ctx, m) }
++                    }
++                }
++                // ушёл наверх — кнопка «вниз»
++                val away by remember { androidx.compose.runtime.derivedStateOf { list.canScrollForward && AiS.msgs.isNotEmpty() } }
++                androidx.compose.animation.AnimatedVisibility(away && !follow || (away && !AiS.gen), Modifier.align(Alignment.BottomEnd).padding(14.dp),
++                    enter = scaleIn(spring(dampingRatio = .5f, stiffness = 500f)) + fadeIn(), exit = scaleOut() + fadeOut()) {
++                    Box(Modifier.size(44.dp).bounceClick { follow = true; scope.launch { toEnd(true) } }.clip(CircleShape).background(pal.card2).border(1.dp, pal.line, CircleShape), contentAlignment = Alignment.Center) {
++                        Icon(Icons.Filled.KeyboardArrowDown, "Вниз", tint = pal.ink)
+@@ -353 +377 @@
+-                    if (sheet == "eff") {
++                    if (sheetShown == "eff") {
+@@ -454,2 +478,2 @@
+-private fun UserBubble(pal: Pal, m: AMsg) {
+-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
++private fun UserBubble(pal: Pal, ctx: Context, m: AMsg) {
++    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+@@ -457 +481 @@
+-            Text(m.text, color = pal.ink, fontSize = 16.sp)
++            androidx.compose.foundation.text.selection.SelectionContainer { Text(m.text, color = pal.ink, fontSize = 16.sp) }
+@@ -458,0 +483 @@
++        Text("⧉", color = pal.mut, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp, end = 4.dp).bounceClick(scale = .8f) { copyText(ctx, m.text); NativeHost.toast("Скопировано") }.padding(4.dp))
+@@ -484 +509 @@
+-        if (ans.isNotEmpty()) Markdown(pal, ans)
++        if (ans.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer { Markdown(pal, ans) }
+@@ -488 +513,3 @@
+-        if (m.done && ans.isNotEmpty()) Text("⧉ Копировать", color = pal.mut, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp).bounceClick { copyText(ctx, ans); NativeHost.toast("Скопировано") })
++        if (ans.isNotEmpty()) Row(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).bounceClick { copyText(ctx, ans); NativeHost.toast("Скопировано") }.background(pal.card).padding(horizontal = 10.dp, vertical = 5.dp)) {
++            Text("⧉ Копировать" + if (live) " (пока написано)" else "", color = pal.mut, fontSize = 13.sp)
++        }
+@@ -507,2 +534,11 @@
+-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x33000000)).horizontalScroll(rememberScrollState()).padding(12.dp)) {
+-                    Text(p.replace(Regex("^[\\w+-]*\\n"), "").trimEnd(), color = pal.ink, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
++                val code = p.replace(Regex("^[\\w+-]*\\n"), "").trimEnd()
++                val lang = Regex("^([\\w+-]+)\\n").find(p)?.groupValues?.get(1) ?: "код"
++                val c = LocalContext.current
++                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x33000000))) {
++                    Row(Modifier.fillMaxWidth().background(Color(0x22000000)).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
++                        Text(lang, color = pal.mut, fontSize = 12.sp, modifier = Modifier.weight(1f))
++                        Text("⧉ копировать", color = pal.mut, fontSize = 12.sp, modifier = Modifier.bounceClick(scale = .9f) { copyText(c, code); NativeHost.toast("Код скопирован") }.padding(8.dp))
++                    }
++                    Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(12.dp)) {
++                        Text(code, color = pal.ink, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
++                    }
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Fx.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Fx.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Fx.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Fx.kt
+@@ -55 +55 @@
+-/** Анимированный фон (звёзды, снег, матрица…). Рисует ~30 кадров в секунду и только пока приложение на экране. */
++/** Анимированный фон (звёзды, снег, матрица…). Рисует до 60 кадров в секунду и только пока приложение на экране. */
+@@ -68 +68 @@
+-                if (now - last >= 33) { last = now; t = now }
++                if (now - last >= 15) { last = now; t = now }
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -246 +246,13 @@
+-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets(0, 0, 0, 0)).statusBarsPadding()) {
++        // под открытым экраном вкладка отъезжает влево и темнеет, под листом — уменьшается, как карточка
++        val full = NativeHost.stack.any { !it.sheet && !NativeHost.isClosing(it) && it !is Ov.Media }
++        val sheet = NativeHost.stack.any { it.sheet && !NativeHost.isClosing(it) }
++        val under by animateFloatAsState(if (full) 1f else 0f, spring(dampingRatio = 1f, stiffness = 380f), label = "under")
++        val sh by animateFloatAsState(if (sheet) 1f else 0f, spring(dampingRatio = .85f, stiffness = 420f), label = "sheetUnder")
++        Box(
++            Modifier.fillMaxSize().graphicsLayer {
++                translationX = -size.width * .28f * under
++                val k = 1f - .07f * sh; scaleX = k; scaleY = k
++                alpha = 1f - .35f * under
++                if (sh > 0f) { clip = true; shape = RoundedCornerShape((28 * sh).dp) }
++            }.statusBarsPadding()
++        ) {
+@@ -251,2 +263,6 @@
+-                    (slideInHorizontally(spring(stiffness = Spring.StiffnessMediumLow)) { dir * it / 5 } + fadeIn(tween(220))) togetherWith
+-                        (slideOutHorizontally(tween(200)) { -dir * it / 5 } + fadeOut(tween(160)))
++                    // новая вкладка въезжает с пружинкой и чуть «наезжает» из глубины; старая быстро гаснет и уходит назад — без двойного изображения
++                    (slideInHorizontally(spring(dampingRatio = .82f, stiffness = 340f)) { dir * it / 3 } +
++                        scaleIn(spring(dampingRatio = .82f, stiffness = 340f), initialScale = 1.06f) +
++                        fadeIn(tween(200, delayMillis = 50))) togetherWith
++                        (slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { -dir * it / 6 } +
++                            scaleOut(tween(220), targetScale = .9f) + fadeOut(tween(110)))
+@@ -303,2 +319,2 @@
+-                enter = slideInVertically(spring(dampingRatio = .82f, stiffness = 420f)) { it } + fadeIn(tween(120)),
+-                exit = slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(200)),
++                enter = slideInVertically(spring(dampingRatio = .78f, stiffness = 380f)) { it } + scaleIn(spring(dampingRatio = .7f, stiffness = 380f), initialScale = .94f),
++                exit = slideOutVertically(spring(dampingRatio = 1f, stiffness = 500f)) { it },
+@@ -319 +335 @@
+-        else { enter = slideInHorizontally(spring(dampingRatio = .9f, stiffness = 500f)) { it } + fadeIn(tween(150)); exit = slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it } }
++        else { enter = slideInHorizontally(spring(dampingRatio = 1f, stiffness = 380f)) { it }; exit = slideOutHorizontally(spring(dampingRatio = 1f, stiffness = 480f)) { it } }
+@@ -391 +407 @@
+-/** Нижняя панель: выбранный раздел плавно раздувается в капсулу с подписью, иконка подпрыгивает. */
++/** Нижняя панель: «жидкая» капсула перетекает к выбранному разделу (передний край быстрее заднего), иконка подпрыгивает, подпись всплывает. */
+@@ -394,4 +410,23 @@
+-    Row(
+-        modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp))
+-            .background(pal.card2).border(1.dp, pal.line, RoundedCornerShape(24.dp)).padding(6.dp),
+-        horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
++    val idx = NAV.indexOfFirst { it.t == cur }.coerceAtLeast(0).toFloat()
++    val left = remember { androidx.compose.animation.core.Animatable(idx) }
++    val right = remember { androidx.compose.animation.core.Animatable(idx) }
++    LaunchedEffect(idx) {
++        val fwd = idx > left.value
++        val fast = spring<Float>(dampingRatio = .7f, stiffness = 900f); val slow = spring<Float>(dampingRatio = .75f, stiffness = 260f)
++        launch { left.animateTo(idx, if (fwd) slow else fast) }
++        launch { right.animateTo(idx, if (fwd) fast else slow) }
++    }
++    Box(
++        modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp).fillMaxWidth().height(64.dp).clip(RoundedCornerShape(24.dp))
++            .background(pal.card2).border(1.dp, pal.line, RoundedCornerShape(24.dp)).padding(6.dp)
++            .drawBehind {
++                val w = size.width / NAV.size
++                val l = minOf(left.value, right.value) * w; val r = (maxOf(left.value, right.value) + 1) * w
++                val stretch = (r - l) / w - 1f
++                val inset = 2.dp.toPx() + stretch * 3.dp.toPx()
++                drawRoundRect(
++                    Brush.horizontalGradient(listOf(pal.pink, pal.pink2.copy(alpha = .9f)), startX = l, endX = r),
++                    topLeft = Offset(l + 2.dp.toPx(), inset), size = androidx.compose.ui.geometry.Size(r - l - 4.dp.toPx(), size.height - inset * 2),
++                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(18.dp.toPx()),
++                )
++            },
+@@ -399,20 +434,22 @@
+-        for (item in NAV) {
+-            val on = item.t == cur
+-            val w by animateFloatAsState(if (on) 2f else 1f, spring(dampingRatio = .7f, stiffness = 380f), label = "w")
+-            val a by animateFloatAsState(if (on) 1f else 0f, tween(220), label = "a")
+-            val jump = remember { androidx.compose.animation.core.Animatable(1f) }
+-            LaunchedEffect(on) { if (on) { jump.snapTo(.7f); jump.animateTo(1f, spring(dampingRatio = .35f, stiffness = 500f)) } }
+-            Row(
+-                Modifier.weight(w).height(52.dp).clip(RoundedCornerShape(18.dp))
+-                    .drawBehind { if (a > 0f) drawRoundRect(pal.pink.copy(alpha = a), cornerRadius = androidx.compose.ui.geometry.CornerRadius(18.dp.toPx())) }
+-                    .clickable(remember { MutableInteractionSource() }, null) {
+-                        if (item.t != cur) { NativeHost.haptic(); NativeHost.show(item.t) }
+-                    },
+-                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+-            ) {
+-                Icon(item.icon, item.label, tint = if (on) pal.on else pal.mut, modifier = Modifier.size(22.dp).graphicsLayer { scaleX = jump.value; scaleY = jump.value })
+-                AnimatedVisibility(on, enter = expandHorizontally(spring(stiffness = 500f)) + fadeIn(), exit = shrinkHorizontally(tween(150)) + fadeOut(tween(100))) {
+-                    Row {
+-                        Spacer(Modifier.width(6.dp))
+-                        Text(item.label, color = pal.on, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Clip)
+-                    }
++        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
++            for (item in NAV) {
++                val on = item.t == cur
++                val lift by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = .6f, stiffness = 420f), label = "lift")
++                val jump = remember { androidx.compose.animation.core.Animatable(0f) }
++                LaunchedEffect(on) { if (on) { jump.snapTo(0f); jump.animateTo(1f, spring(dampingRatio = .3f, stiffness = 260f)) } }
++                val src = remember { MutableInteractionSource() }
++                val pressed by src.collectIsPressedAsState()
++                val ps by animateFloatAsState(if (pressed) .82f else 1f, spring(dampingRatio = .45f, stiffness = 700f), label = "ps")
++                Box(
++                    Modifier.weight(1f).fillMaxSize().clickable(src, null) { if (item.t != cur) { NativeHost.haptic(); NativeHost.show(item.t) } },
++                    contentAlignment = Alignment.Center,
++                ) {
++                    val tint = androidx.compose.ui.graphics.lerp(pal.mut, pal.on, lift)
++                    Icon(item.icon, item.label, tint = tint, modifier = Modifier.size(23.dp).graphicsLayer {
++                        translationY = -8.dp.toPx() * lift
++                        val wob = if (on) (1f - jump.value) else 0f
++                        rotationZ = wob * 28f
++                        val s = ps * (1f + .25f * wob); scaleX = s; scaleY = s
++                    })
++                    Text(item.label, color = pal.on, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
++                        modifier = Modifier.graphicsLayer { alpha = lift.coerceIn(0f, 1f); translationY = 13.dp.toPx() + (1f - lift) * 8.dp.toPx(); val s = .7f + .3f * lift; scaleX = s; scaleY = s })
+@@ -436,2 +473,2 @@
+-    LaunchedEffect(key) { delay((index.coerceAtMost(10) * 35).toLong()); p.animateTo(1f, spring(dampingRatio = .75f, stiffness = 300f)) }
+-    this.graphicsLayer { alpha = p.value.coerceIn(0f, 1f); translationY = (1f - p.value) * 40f }
++    LaunchedEffect(key) { delay((index.coerceAtMost(8) * 28).toLong()); p.animateTo(1f, spring(dampingRatio = .72f, stiffness = 260f)) }
++    this.graphicsLayer { val v = p.value; alpha = (v * 1.6f).coerceIn(0f, 1f); translationY = (1f - v) * 28.dp.toPx(); val k = .94f + .06f * v; scaleX = k; scaleY = k }
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+@@ -6 +5,0 @@
+-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+@@ -49,0 +49,5 @@
++import androidx.compose.animation.togetherWith
++import androidx.compose.animation.core.tween
++import androidx.compose.runtime.rememberCoroutineScope
++import androidx.compose.ui.draw.drawBehind
++import kotlinx.coroutines.launch
+@@ -87,0 +92,3 @@
++private const val P0 = 5000 // страница «текущей недели, понедельник» — листать можно далеко в обе стороны
++
++@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@@ -93,2 +100,2 @@
+-    var weekOff by remember { mutableIntStateOf(0) }
+-    var sel by remember {
++    val base = remember { weekStart() }
++    val todayIdx = remember {
+@@ -96 +103 @@
+-        mutableIntStateOf(if (wd in Calendar.MONDAY..Calendar.FRIDAY) wd - Calendar.MONDAY else 0)
++        if (wd in Calendar.MONDAY..Calendar.FRIDAY) wd - Calendar.MONDAY else 0
+@@ -98,2 +105,8 @@
+-    val week = addDays(weekStart(), weekOff * 7)
+-    val day = addDays(week, sel)
++    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = P0 + todayIdx) { P0 * 2 }
++    val scope = rememberCoroutineScope()
++    fun dayOf(page: Int): Calendar { val k = page - P0; val w = Math.floorDiv(k, 5); return addDays(base, w * 7 + Math.floorMod(k, 5)) }
++    val shownPage = pager.targetPage
++    val day = dayOf(shownPage)
++    val weekOff = Math.floorDiv(shownPage - P0, 5)
++    val sel = Math.floorMod(shownPage - P0, 5)
++    val week = addDays(base, weekOff * 7)
+@@ -111 +123,0 @@
+-    val list = data.lessonsFor(day)
+@@ -113,6 +125 @@
+-    val isToday = sameDay(day, today)
+-    fun go(d: Int) {
+-        var s = sel + d
+-        if (s > 4) { s = 0; weekOff++ } else if (s < 0) { s = 4; weekOff-- }
+-        sel = s
+-    }
++    fun go(page: Int) { NativeHost.haptic(); scope.launch { pager.animateScrollToPage(page, animationSpec = spring(dampingRatio = .85f, stiffness = 260f)) } }
+@@ -121,6 +128 @@
+-        Modifier.fillMaxSize().pointerInput(Unit) {
+-            var acc = 0f
+-            detectHorizontalDragGestures(onDragStart = { acc = 0f }, onDragEnd = {
+-                if (acc < -120f) go(1) else if (acc > 120f) go(-1)
+-            }) { _, dx -> acc += dx }
+-        },
++        Modifier.fillMaxSize(),
+@@ -130,2 +132,2 @@
+-        item { Header(pal, "Расписание уроков") }
+-        item { NowCard(pal, data, st, today) }
++        item { Box(Modifier.appear(0)) { Header(pal, "Расписание уроков") } }
++        item { Box(Modifier.appear(1)) { NowCard(pal, data, st, today) } }
+@@ -133,10 +135,19 @@
+-            Spacer(Modifier.height(6.dp))
+-            Row(verticalAlignment = Alignment.CenterVertically) {
+-                RoundBtn(pal, "‹") { go(-1) }
+-                Column(Modifier.weight(1f).clickable(enabled = weekOff != 0) {
+-                    weekOff = 0; val wd = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
+-                    sel = if (wd in Calendar.MONDAY..Calendar.FRIDAY) wd - Calendar.MONDAY else 0
+-                }, horizontalAlignment = Alignment.CenterHorizontally) {
+-                    Text("${WD[day.get(Calendar.DAY_OF_WEEK) - 1]}, ${day.get(Calendar.DAY_OF_MONTH)} ${MON[day.get(Calendar.MONTH)]}",
+-                        color = pal.mint, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+-                    if (weekOff != 0) Text("↩ вернуться к сегодня", color = pal.mut, fontSize = 12.sp)
++            Column(Modifier.appear(2)) {
++                Spacer(Modifier.height(6.dp))
++                Row(verticalAlignment = Alignment.CenterVertically) {
++                    RoundBtn(pal, "‹") { go(shownPage - 1) }
++                    Box(Modifier.weight(1f).clickable(enabled = weekOff != 0 || sel != todayIdx) { go(P0 + todayIdx) }, contentAlignment = Alignment.Center) {
++                        androidx.compose.animation.AnimatedContent(shownPage, transitionSpec = {
++                            val d = if (targetState > initialState) 1 else -1
++                            (androidx.compose.animation.slideInVertically(spring(dampingRatio = .7f, stiffness = 500f)) { d * it } + androidx.compose.animation.fadeIn()) togetherWith
++                                (androidx.compose.animation.slideOutVertically(tween(160)) { -d * it } + androidx.compose.animation.fadeOut(tween(120)))
++                        }, label = "date") { pg ->
++                            val dd = dayOf(pg); val wo = Math.floorDiv(pg - P0, 5)
++                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
++                                Text("${WD[dd.get(Calendar.DAY_OF_WEEK) - 1]}, ${dd.get(Calendar.DAY_OF_MONTH)} ${MON[dd.get(Calendar.MONTH)]}",
++                                    color = pal.mint, fontSize = 17.sp, fontWeight = FontWeight.Bold)
++                                if (wo != 0) Text("↩ вернуться к сегодня", color = pal.mut, fontSize = 12.sp)
++                            }
++                        }
++                    }
++                    RoundBtn(pal, "›") { go(shownPage + 1) }
+@@ -144,17 +155,34 @@
+-                RoundBtn(pal, "›") { go(1) }
+-            }
+-            Spacer(Modifier.height(10.dp))
+-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+-                listOf("Пн", "Вт", "Ср", "Чт", "Пт").forEachIndexed { i, n ->
+-                    val x = addDays(week, i); val on = i == sel; val isT = sameDay(x, today)
+-                    val bgc by animateColorAsState(if (on) pal.pink else pal.card, label = "d")
+-                    val sc by animateFloatAsState(if (on) 1.06f else 1f, spring(dampingRatio = .5f, stiffness = 500f), label = "s")
+-                    Column(
+-                        Modifier.weight(1f).height(54.dp).graphicsLayer { scaleX = sc; scaleY = sc }.clip(RoundedCornerShape(12.dp))
+-                            .background(bgc)
+-                            .border(1.dp, if (on) pal.pink else if (isT) pal.mint else pal.line, RoundedCornerShape(12.dp))
+-                            .bounceClick { if (sel != i) { NativeHost.haptic(); sel = i } },
+-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+-                    ) {
+-                        Text(n, color = if (on) pal.on else pal.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+-                        Text("${x.get(Calendar.DAY_OF_MONTH)}", color = if (on) pal.on.copy(alpha = .8f) else pal.mut, fontSize = 11.sp)
++                Spacer(Modifier.height(10.dp))
++                // дни недели: подсветка плывёт за пальцем, пока листаешь
++                val pos = pager.currentPage + pager.currentPageOffsetFraction
++                val inWeek = (pos - P0 - weekOff * 5).coerceIn(-.6f, 4.6f)
++                Box(Modifier.fillMaxWidth().height(58.dp)) {
++                    Box(Modifier.fillMaxSize().drawBehind {
++                        val gap = 6.dp.toPx(); val w = (size.width - gap * 4) / 5
++                        val x = inWeek * (w + gap)
++                        val f = pager.currentPageOffsetFraction.let { kotlin.math.abs(it) }.coerceAtMost(.5f)
++                        val grow = w * f * .5f
++                        drawRoundRect(
++                            androidx.compose.ui.graphics.Brush.verticalGradient(listOf(pal.pink, pal.pink2)),
++                            topLeft = androidx.compose.ui.geometry.Offset(x - grow / 2, 2.dp.toPx() + f * 6.dp.toPx()),
++                            size = androidx.compose.ui.geometry.Size(w + grow, size.height - 4.dp.toPx() - f * 12.dp.toPx()),
++                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(13.dp.toPx()),
++                        )
++                    })
++                    Row(Modifier.fillMaxSize().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
++                        listOf("Пн", "Вт", "Ср", "Чт", "Пт").forEachIndexed { i, n ->
++                            val x = addDays(week, i); val isT = sameDay(x, today)
++                            val near = (1f - kotlin.math.abs(inWeek - i)).coerceIn(0f, 1f)
++                            val sc by animateFloatAsState(if (i == sel) 1.04f else 1f, spring(dampingRatio = .45f, stiffness = 500f), label = "s")
++                            Column(
++                                Modifier.weight(1f).fillMaxSize().graphicsLayer { scaleX = sc; scaleY = sc }.clip(RoundedCornerShape(12.dp))
++                                    .background(pal.card.copy(alpha = pal.card.alpha * (1f - near)))
++                                    .border(1.dp, if (isT) pal.mint.copy(alpha = 1f - near * .7f) else pal.line.copy(alpha = pal.line.alpha * (1f - near)), RoundedCornerShape(12.dp))
++                                    .bounceClick { if (i != sel) go(P0 + weekOff * 5 + i) },
++                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
++                            ) {
++                                val ink = androidx.compose.ui.graphics.lerp(pal.ink, pal.on, near)
++                                Text(n, color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
++                                Text("${x.get(Calendar.DAY_OF_MONTH)}", color = androidx.compose.ui.graphics.lerp(pal.mut, pal.on.copy(alpha = .8f), near), fontSize = 11.sp)
++                            }
++                        }
+@@ -162,0 +191 @@
++                Spacer(Modifier.height(4.dp))
+@@ -164 +192,0 @@
+-            Spacer(Modifier.height(4.dp))
+@@ -166,2 +194,38 @@
+-        if (list.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) { Text("Уроков нет", color = pal.mut) } }
+-        itemsIndexed(list) { i, l ->
++        item {
++            // уроки дня: листаются пальцем, соседний день выглядывает с поворотом
++            androidx.compose.foundation.pager.HorizontalPager(
++                pager, Modifier.fillMaxWidth(), pageSpacing = 16.dp, verticalAlignment = Alignment.Top, beyondViewportPageCount = 1,
++                flingBehavior = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(pager, snapAnimationSpec = spring(dampingRatio = .82f, stiffness = 300f)),
++            ) { page ->
++                val dd = dayOf(page)
++                Column(Modifier.fillMaxWidth().graphicsLayer {
++                    val f = ((pager.currentPage - page) + pager.currentPageOffsetFraction)
++                    val af = kotlin.math.abs(f).coerceAtMost(1f)
++                    cameraDistance = 14f * density
++                    rotationY = f * 18f
++                    val k = 1f - .1f * af; scaleX = k; scaleY = k
++                    alpha = 1f - .55f * af
++                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (f > 0) 1f else 0f, .3f)
++                }) {
++                    DayLessons(pal, data, dd, today, st) 
++                }
++            }
++        }
++        item {
++            Text(
++                if (data.hasDays) "Уроки и кабинеты — по бумажному расписанию, оценки и задания — из BilimClass"
++                else "Бумажное расписание 2026–2027 (с правками ручкой). Подключи BilimClass в ⚙️ — будут оценки и задания.",
++                color = pal.mut, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
++            )
++        }
++    }
++}
++
++@Composable
++private fun DayLessons(pal: Pal, data: NData, day: Calendar, today: Calendar, st: NowState) {
++    val list = data.lessonsFor(day)
++    val isToday = sameDay(day, today)
++    val dIso = NData.iso(day)
++    Column(Modifier.fillMaxWidth()) {
++        if (list.isEmpty()) Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) { Text("Уроков нет 🎉", color = pal.mut, fontSize = 16.sp) }
++        list.forEachIndexed { i, l ->
+@@ -170,2 +234 @@
+-            val dIso = NData.iso(day)
+-            Box(Modifier.appear(i, dIso)) {
++            Box(Modifier.padding(top = if (i == 0) 0.dp else 10.dp).appear(i + 3)) {
+@@ -185,7 +247,0 @@
+-        }
+-        item {
+-            Text(
+-                if (data.hasDays) "Уроки и кабинеты — по бумажному расписанию, оценки и задания — из BilimClass"
+-                else "Бумажное расписание 2026–2027 (с правками ручкой). Подключи BilimClass в ⚙️ — будут оценки и задания.",
+-                color = pal.mut, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
+-            )
