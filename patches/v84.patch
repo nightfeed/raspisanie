@@ -1,0 +1,25 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 102
+-        versionName = "10.2"
++        versionCode = 103
++        versionName = "10.3"
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/Schedule.java b/app/src/main/java/kz/school/raspisanie8d/Schedule.java
+--- a/app/src/main/java/kz/school/raspisanie8d/Schedule.java
++++ b/app/src/main/java/kz/school/raspisanie8d/Schedule.java
+@@ -125,0 +126 @@
++        String iso = String.format(Locale.ROOT, "%04d-%02d-%02d", day.get(Calendar.YEAR), day.get(Calendar.MONTH) + 1, day.get(Calendar.DAY_OF_MONTH));
+@@ -127 +128,10 @@
+-            Lesson l = new Lesson(TIMES[i][0], TIMES[i][1], LESSONS[di][i][0], LESSONS[di][i][1]);
++            // правка расписания для всего класса (админы): другой предмет / кабинет / урока нет
++            String subj = LESSONS[di][i][0], room = LESSONS[di][i][1];
++            org.json.JSONObject ov = null;
++            try { ov = LessonOvr.of(ctx, iso, di, i); } catch (Throwable ignored) {}
++            if (ov != null) {
++                if (!ov.optString("s").isEmpty()) subj = ov.optString("s");
++                if (!ov.optString("r").isEmpty()) room = ov.optString("r");
++                if (ov.optInt("off") == 1) { subj = "✕ " + subj + " (нет урока)"; room = "—"; }
++            }
++            Lesson l = new Lesson(TIMES[i][0], TIMES[i][1], subj, room);

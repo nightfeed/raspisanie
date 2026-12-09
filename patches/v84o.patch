@@ -1,0 +1,241 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Fx.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Fx.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Fx.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Fx.kt
+@@ -15,0 +16 @@
++import androidx.compose.ui.graphics.graphicsLayer
+@@ -65,0 +67,2 @@
++            // на слабых телефонах — 20 кадров/с: фон живой, но не съедает процессор
++            val step = if (Perf.lite) 48L else 15L
+@@ -68 +71 @@
+-                if (now - last >= 15) { last = now; t = now }
++                if (now - last >= step) { last = now; t = now }
+@@ -73 +76,2 @@
+-    Canvas(Modifier.fillMaxSize()) {
++    // свой слой: перерисовка фона не трогает остальной экран
++    Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -7,0 +8,4 @@
++import androidx.compose.foundation.gestures.awaitEachGesture
++import androidx.compose.foundation.gestures.awaitFirstDown
++import androidx.compose.ui.input.pointer.pointerInput
++import androidx.compose.animation.animateContentSize
+@@ -169 +173 @@
+-    data class Hw(val subj: String, val date: String, val given: String) : Ov(true)
++    data class Hw(val subj: String, val date: String, val given: String, val i: Int = -1) : Ov(true)
+@@ -239,0 +244 @@
++    remember(ver) { Perf.init(ctx); 0 }
+@@ -254,2 +259,4 @@
+-                val k = 1f - .07f * sh; scaleX = k; scaleY = k
+-                if (sh > 0f) { clip = true; shape = RoundedCornerShape((28 * sh).dp) }
++                if (!Perf.lite) {
++                    val k = 1f - .07f * sh; scaleX = k; scaleY = k
++                    if (sh > 0f) { clip = true; shape = RoundedCornerShape((28 * sh).dp) }
++                }
+@@ -260,0 +268 @@
++                    if (Perf.lite) return@AnimatedContent fadeIn(tween(140)) togetherWith fadeOut(tween(90))
+@@ -311 +319,4 @@
+-                Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(remember { MutableInteractionSource() }, null) { NativeHost.close(o) })
++                // тап по затемнению закрывает лист, только когда он уже доехал — иначе быстрый второй тап по уроку сразу его закрывал
++                Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(remember { MutableInteractionSource() }, null) {
++                    if (st.isIdle && st.currentState) NativeHost.close(o)
++                })
+@@ -315 +326,2 @@
+-                enter = slideInVertically(spring(dampingRatio = .78f, stiffness = 380f)) { it } + scaleIn(spring(dampingRatio = .7f, stiffness = 380f), initialScale = .94f),
++                enter = if (Perf.lite) slideInVertically(spring(dampingRatio = 1f, stiffness = 500f)) { it }
++                    else slideInVertically(spring(dampingRatio = .86f, stiffness = 420f)) { it } + scaleIn(spring(dampingRatio = .8f, stiffness = 420f), initialScale = .96f),
+@@ -319 +331,2 @@
+-                    Modifier.fillMaxWidth().heightIn(max = 700.dp).clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
++                    Modifier.fillMaxWidth().heightIn(max = 700.dp).animateContentSize(spring(dampingRatio = 1f, stiffness = 500f))
++                        .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+@@ -330,0 +344 @@
++        else if (Perf.lite) { enter = slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { it }; exit = slideOutHorizontally(tween(180)) { it } }
+@@ -408,0 +423,4 @@
++    // палец на панели: drag — где сейчас капля (в долях вкладки), null — не держат
++    var drag by remember { mutableStateOf<Float?>(null) }
++    val press = remember { androidx.compose.animation.core.Animatable(0f) }
++    val scope = rememberCoroutineScope()
+@@ -409,0 +428 @@
++        if (drag != null) return@LaunchedEffect
+@@ -414,0 +434,10 @@
++    // капля едет за пальцем: передний край — быстро, задний — догоняет (тянется, как жидкость)
++    LaunchedEffect(Unit) {
++        androidx.compose.runtime.snapshotFlow { drag }.collect { d ->
++            if (d == null) return@collect
++            val fwd = d > (left.value + right.value) / 2
++            launch { left.animateTo(d, spring(dampingRatio = .8f, stiffness = if (fwd) 500f else 1600f)) }
++            launch { right.animateTo(d, spring(dampingRatio = .8f, stiffness = if (fwd) 1600f else 500f)) }
++        }
++    }
++    val glass = pal.style == "glass" || pal.style == "minimal"
+@@ -416 +445,3 @@
+-        modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp).fillMaxWidth().height(64.dp).clip(RoundedCornerShape(24.dp))
++        modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp).fillMaxWidth().height(64.dp)
++            .graphicsLayer { val k = 1f + .03f * press.value; scaleX = k; scaleY = k }
++            .clip(RoundedCornerShape(24.dp))
+@@ -417,0 +449,41 @@
++            .pointerInput(Unit) {
++                val n = NAV.size
++                fun slotOf(x: Float) = (x / (size.width / n.toFloat()) - .5f).coerceIn(0f, n - 1f)
++                awaitEachGesture {
++                    val down = awaitFirstDown(requireUnconsumed = false)
++                    val startX = down.position.x
++                    var moved = false
++                    var lastSlot = slotOf(startX).let { kotlin.math.round(it).toInt() }
++                    // зажал — капля «надувается» и становится стеклянной
++                    val holdJob = scope.launch { delay(140); if (!moved) { drag = slotOf(startX); press.animateTo(1f, spring(dampingRatio = .55f, stiffness = 500f)) } }
++                    var up = down
++                    while (true) {
++                        val ev = awaitPointerEvent()
++                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
++                        up = ch
++                        if (!ch.pressed) break
++                        if (!moved && kotlin.math.abs(ch.position.x - startX) > viewConfiguration.touchSlop) {
++                            moved = true; holdJob.cancel()
++                            scope.launch { press.animateTo(1f, spring(dampingRatio = .55f, stiffness = 500f)) }
++                        }
++                        if (moved) {
++                            val sl = slotOf(ch.position.x)
++                            drag = sl
++                            val r = kotlin.math.round(sl).toInt()
++                            if (r != lastSlot) { lastSlot = r; NativeHost.haptic() }
++                            ch.consume()
++                        }
++                    }
++                    holdJob.cancel()
++                    val target = kotlin.math.round(slotOf(up.position.x)).toInt().coerceIn(0, n - 1)
++                    val t = NAV[target].t
++                    val tf = target.toFloat()
++                    scope.launch { press.animateTo(0f, spring(dampingRatio = .6f, stiffness = 400f)) }
++                    scope.launch {
++                        launch { left.animateTo(tf, spring(dampingRatio = .62f, stiffness = 520f)) }
++                        launch { right.animateTo(tf, spring(dampingRatio = .62f, stiffness = 380f)) }
++                    }
++                    drag = null
++                    if (t != NativeHost.tab.intValue) { NativeHost.haptic(); NativeHost.show(t) }
++                }
++            }
+@@ -422 +494,7 @@
+-                val inset = 2.dp.toPx() + stretch * 3.dp.toPx()
++                val p = press.value
++                // держат — капля чуть шире и выше, превращается в «линзу» из стекла
++                val inset = (2.dp.toPx() + stretch * 3.dp.toPx() - p * 2.dp.toPx()).coerceAtLeast(0f)
++                val grow = p * 4.dp.toPx()
++                val tl = Offset(l + 2.dp.toPx() - grow, inset); val sz = androidx.compose.ui.geometry.Size(r - l - 4.dp.toPx() + grow * 2, size.height - inset * 2)
++                val cr = androidx.compose.ui.geometry.CornerRadius(18.dp.toPx() + p * 4.dp.toPx())
++                val a = 1f - .55f * p
+@@ -424,3 +502,2 @@
+-                    Brush.horizontalGradient(listOf(pal.pink, pal.pink2.copy(alpha = .9f)), startX = l, endX = r),
+-                    topLeft = Offset(l + 2.dp.toPx(), inset), size = androidx.compose.ui.geometry.Size(r - l - 4.dp.toPx(), size.height - inset * 2),
+-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(18.dp.toPx()),
++                    Brush.horizontalGradient(listOf(pal.pink.copy(alpha = a), pal.pink2.copy(alpha = .9f * a)), startX = l, endX = r),
++                    topLeft = tl, size = sz, cornerRadius = cr,
+@@ -427,0 +505,11 @@
++                if (p > 0f) {
++                    // блик сверху и светлая кромка — как у стекла
++                    drawRoundRect(
++                        Brush.verticalGradient(listOf(Color.White.copy(alpha = .30f * p), Color.White.copy(alpha = .04f * p)), startY = tl.y, endY = tl.y + sz.height),
++                        topLeft = tl, size = sz, cornerRadius = cr,
++                    )
++                    drawRoundRect(
++                        Color.White.copy(alpha = (if (glass) .55f else .45f) * p), topLeft = tl, size = sz, cornerRadius = cr,
++                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()),
++                    )
++                }
+@@ -431 +519 @@
+-            for (item in NAV) {
++            NAV.forEachIndexed { i, item ->
+@@ -435,8 +523,2 @@
+-                LaunchedEffect(on) { if (on) { jump.snapTo(0f); jump.animateTo(1f, spring(dampingRatio = .3f, stiffness = 260f)) } }
+-                val src = remember { MutableInteractionSource() }
+-                val pressed by src.collectIsPressedAsState()
+-                val ps by animateFloatAsState(if (pressed) .82f else 1f, spring(dampingRatio = .45f, stiffness = 700f), label = "ps")
+-                Box(
+-                    Modifier.weight(1f).fillMaxSize().clickable(src, null) { if (item.t != cur) { NativeHost.haptic(); NativeHost.show(item.t) } },
+-                    contentAlignment = Alignment.Center,
+-                ) {
++                LaunchedEffect(on) { if (on && !Perf.lite) { jump.snapTo(0f); jump.animateTo(1f, spring(dampingRatio = .3f, stiffness = 260f)) } else jump.snapTo(1f) }
++                Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
+@@ -445 +527,5 @@
+-                        translationY = -8.dp.toPx() * liftS.value
++                        // под «линзой» значок увеличивается, как под стеклом
++                        val p = press.value
++                        val c = (left.value + right.value) / 2f
++                        val near = (1f - kotlin.math.abs(c - i)).coerceIn(0f, 1f) * p
++                        translationY = -8.dp.toPx() * liftS.value * (1f - p)
+@@ -448 +534 @@
+-                        val s = ps * (1f + .25f * wob); scaleX = s; scaleY = s
++                        val s = (1f + .25f * wob) * (1f + .32f * near); scaleX = s; scaleY = s
+@@ -451 +537 @@
+-                        modifier = Modifier.graphicsLayer { val lift = liftS.value; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha; alpha = lift.coerceIn(0f, 1f); translationY = 13.dp.toPx() + (1f - lift) * 8.dp.toPx(); val s = .7f + .3f * lift; scaleX = s; scaleY = s })
++                        modifier = Modifier.graphicsLayer { val lift = liftS.value * (1f - press.value); compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha; alpha = lift.coerceIn(0f, 1f); translationY = 13.dp.toPx() + (1f - lift) * 8.dp.toPx(); val s = .7f + .3f * lift; scaleX = s; scaleY = s })
+@@ -467 +553 @@
+-fun Modifier.appear(index: Int = 0, key: Any? = Unit): Modifier = composed {
++fun Modifier.appear(index: Int = 0, key: Any? = Unit): Modifier = if (Perf.lite) this else composed {
+@@ -487,2 +573,5 @@
+-    val inf = rememberInfiniteTransition(label = "hero")
+-    val sh by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(6000), RepeatMode.Reverse), label = "sh")
++    // блик плывёт только в обычном режиме — в лёгком карточка не перерисовывается каждый кадр
++    val shS: androidx.compose.runtime.State<Float> = if (Perf.lite) remember { mutableStateOf(.7f) } else {
++        val inf = rememberInfiniteTransition(label = "hero")
++        inf.animateFloat(0f, 1f, infiniteRepeatable(tween(6000), RepeatMode.Reverse), label = "sh")
++    }
+@@ -496,0 +586 @@
++            val sh = shS.value
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Hw.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Hw.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Hw.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Hw.kt
+@@ -99,0 +100 @@
++        if (o.i >= 0 && LessonOvr.can.value) LessonEdit(pal, ctx, o)
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt
+@@ -14,0 +15,2 @@
++    /** "" — как в бумажном расписании, "edit" — админ поменял предмет/кабинет, "off" — урока нет. */
++    val chg: String = "",
+@@ -41 +43,4 @@
+-                val subj = row[i][0]
++                val ov = LessonOvr.of(null, key, di, i)
++                val subj = ov?.optString("s")?.takeIf { it.isNotEmpty() } ?: row[i][0]
++                val room = ov?.optString("r")?.takeIf { it.isNotEmpty() } ?: row[i][1]
++                val chg = if (ov == null) "" else if (ov.optInt("off") == 1) "off" else "edit"
+@@ -50 +55 @@
+-                        Schedule.TIMES[i][0], Schedule.TIMES[i][1], subj, row[i][1],
++                        Schedule.TIMES[i][0], Schedule.TIMES[i][1], subj, room,
+@@ -53 +58 @@
+-                        num(src, "sor"), num(src, "soch"), src?.optString("hw", "") ?: "",
++                        num(src, "sor"), num(src, "soch"), src?.optString("hw", "") ?: "", chg,
+@@ -129,0 +135 @@
++            LessonOvr.warm(c)
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+@@ -118,0 +119 @@
++        launch { LessonOvr.sync(ctx) }
+@@ -201,0 +203 @@
++                    if (Perf.lite) return@graphicsLayer
+@@ -245 +247 @@
+-                    NativeHost.open(Ov.Hw(l.subject, dIso, if (data.hasDays) l.hw else ""))
++                    NativeHost.open(Ov.Hw(l.subject, dIso, if (data.hasDays) l.hw else "", i))
+@@ -370 +372,4 @@
+-            Text(l.subject, color = pal.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
++            Text(l.subject, color = pal.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
++                textDecoration = if (l.chg == "off") androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
++            if (l.chg == "off") Text("Урока не будет", color = pal.pink, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
++            else if (l.chg == "edit") Text("✎ изменено для класса", color = pal.pink, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+@@ -143,0 +144,11 @@
++        H(pal, "Плавность")
++        val perf = remember(tick) { ThemeStore.get(ctx, "perf", "auto") }
++        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++            for ((k, n) in listOf("auto" to "⚙️ Авто", "full" to "✨ Красиво", "lite" to "⚡ Лёгкий")) SmallBtn(pal, n, on = k == perf) { set("perf", k) }
++        }
++        Text(
++            if (perf == "auto") (if (Perf.weak) "Телефон слабоват — включён лёгкий режим: меньше анимаций, без лагов." else "Телефон тянет — все анимации включены.")
++            else if (perf == "lite") "Меньше анимаций, фон 20 кадров/с — для слабых телефонов." else "Все анимации, даже если телефон слабый.",
++            color = pal.mut, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp),
++        )
++
