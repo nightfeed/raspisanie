@@ -1,0 +1,93 @@
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -12,8 +12,8 @@
+         applicationId = "kz.school.raspisanie8d"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 104
+-        versionName = "10.4"
++        versionCode = 105
++        versionName = "10.5"
+     }
+ 
+     // Один и тот же ключ подписи — чтобы обновления ставились поверх старой версии.
+@@ -63,6 +63,8 @@
+     implementation("com.google.firebase:firebase-messaging:24.1.0")
+     // Локальный ассистент: модель работает прямо на телефоне, без интернета и ключей.
+     implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.1")
++    // Голосовые звонки между телефонами класса (WebRTC)
++    implementation("io.getstream:stream-webrtc-android:1.3.9")
+     // Нативный интерфейс: Jetpack Compose
+     implementation(platform("androidx.compose:compose-bom:2025.06.00"))
+     implementation("androidx.compose.ui:ui")
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -12,6 +12,12 @@
+     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+     <!-- Голосовые сообщения в беседе -->
+     <uses-permission android:name="android.permission.RECORD_AUDIO" />
++    <!-- Голосовые звонки: звук в режиме «разговор», служба на время звонка, окно входящего на экране блокировки, вибрация -->
++    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
++    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
++    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
++    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
++    <uses-permission android:name="android.permission.VIBRATE" />
+     <!-- Установка обновлений, скачанных из GitHub-релизов -->
+     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+ 
+@@ -57,6 +63,17 @@
+             android:exported="false"
+             android:permission="android.permission.BIND_JOB_SERVICE" />
+ 
++        <!-- Держит звонок живым, пока приложение свёрнуто -->
++        <service
++            android:name=".CallService"
++            android:exported="false"
++            android:foregroundServiceType="microphone" />
++
++        <!-- Кнопка «Отклонить» в уведомлении о звонке -->
++        <receiver
++            android:name=".CallReceiver"
++            android:exported="false" />
++
+         <!-- Проверка новых сообщений в беседе класса -->
+         <service
+             android:name=".ChatJob"
+--- a/app/src/main/java/kz/school/raspisanie8d/Push.java
++++ b/app/src/main/java/kz/school/raspisanie8d/Push.java
+@@ -2,6 +2,8 @@
+ 
+ import android.content.Context;
+ import android.content.SharedPreferences;
++import android.os.Handler;
++import android.os.Looper;
+ 
+ import com.google.android.gms.tasks.Tasks;
+ import com.google.firebase.FirebaseApp;
+@@ -106,7 +108,25 @@
+     @Override
+     public void onMessageReceived(RemoteMessage msg) {
+         Map<String, String> d = msg.getData();
+-        if (d == null || !"chat".equals(d.get("t"))) return;
++        if (d == null) return;
++        String kind = d.get("t");
++        final Context app = getApplicationContext();
++        if ("dm".equals(kind)) {
++            // личное сообщение: если приложение открыто, оно само подтянет его опросом
++            if (!ChatJob.appVisible && ChatJob.enabled(app)) Notifs.dm(app, String.valueOf(d.get("pid")), String.valueOf(d.get("nick")), String.valueOf(d.get("text")));
++            return;
++        }
++        if ("call".equals(kind)) {
++            final String id = String.valueOf(d.get("id")), pid = String.valueOf(d.get("pid")), nick = String.valueOf(d.get("nick"));
++            if (ChatJob.appVisible) new Handler(Looper.getMainLooper()).post(() -> Calls.incoming(app, id, pid, nick, ""));
++            else Notifs.incomingCall(app, id, pid, nick);
++            return;
++        }
++        if ("callend".equals(kind)) {
++            Notifs.cancelCall(app);
++            return;
++        }
++        if (!"chat".equals(kind)) return;
+         try {
+             ChatJob.pushed(getApplicationContext(), Long.parseLong(d.get("id")),
+                     String.valueOf(d.get("nick")), String.valueOf(d.get("text")), "1".equals(d.get("p")));

@@ -1,0 +1,133 @@
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -174,6 +174,10 @@
+     /** Карточка человека: q = "" (я), "?pid=…", "?u=…", "?msg=…"; go — сразу открыть раздел (bio/role/cfg). */
+     data class Card(val q: String, val go: String = "") : Ov(true)
+     data class Media(val url: String, val video: Boolean) : Ov(false)
++    /** Личные сообщения: список диалогов, переписка с одним человеком и экран звонка. */
++    object DmList : Ov(false)
++    data class Dm(val pid: String, val nick: String, val ava: String) : Ov(false)
++    object Call : Ov(false)
+ }
+ 
+ /** Всё приложение — Compose. Здесь навигация, слои поверх, уведомления и связь с MainActivity. */
+@@ -285,6 +289,8 @@
+         NavBar(pal, t, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+         for (o in NativeHost.stack.toList()) key(o) { OverlayFrame(pal, o) { OverlayContent(pal, data, ctx, o) } }
+         GateLayer(pal, ctx)
++        CallBar(pal)
++        CallWatcher(ctx)
+         ToastHost(pal)
+     }
+ }
+@@ -302,6 +308,9 @@
+         is Ov.Hw -> HwSheet(pal, ctx, o)
+         is Ov.Card -> CardSheet(pal, ctx, o)
+         is Ov.Media -> MediaViewer(o)
++        is Ov.DmList -> DmListScreen(pal, ctx)
++        is Ov.Dm -> DmScreen(pal, ctx, o)
++        is Ov.Call -> CallScreen(pal, ctx)
+     }
+ }
+ 
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
+@@ -76,11 +76,46 @@
+         if (Gate.enabled(this)) Gate.check(this) { r -> NativeHost.gate.value = r }
+         compose?.postDelayed({ checkUpdate(false); started = true }, 1200)
+         if (NativeHost.launchChat) compose?.postDelayed({ openChatPush() }, 500)
++        if (intent?.getStringExtra("open") in listOf("dm", "call", "calling")) {
++            allowOnLock(intent)
++            val first = intent
++            compose?.postDelayed({ routeIntent(first) }, 600)
++        }
+     }
+ 
+     override fun onNewIntent(intent: Intent) {
+         super.onNewIntent(intent)
+-        if (intent.getStringExtra("open") == "chat") openChatPush()
++        if (intent.getStringExtra("open") == "chat") openChatPush() else { allowOnLock(intent); routeIntent(intent) }
++    }
++
++    /** Звонок открыл приложение на экране блокировки — показать поверх него. */
++    private fun allowOnLock(i: Intent?) {
++        if (i?.getStringExtra("open") == "call" && Build.VERSION.SDK_INT >= 27) {
++            setShowWhenLocked(true)
++            setTurnScreenOn(true)
++        }
++    }
++
++    /** Тап по уведомлению: личное сообщение, входящий звонок («Ответить» — сразу берём трубку) или «идёт звонок». */
++    private fun routeIntent(i: Intent?) {
++        when (i?.getStringExtra("open")) {
++            "dm" -> {
++                val pid = i.getStringExtra("pid") ?: return
++                NativeHost.show(4)
++                NativeHost.open(Ov.Dm(pid, i.getStringExtra("nick") ?: "", ""))
++            }
++            "call" -> {
++                val id = i.getStringExtra("cid") ?: return
++                Calls.incoming(this, id, i.getStringExtra("pid") ?: "", i.getStringExtra("nick") ?: "", "")
++                if (i.getStringExtra("act") == "answer") Calls.accept(this)
++            }
++            "calling" -> if (Calls.busy) NativeHost.open(Ov.Call)
++        }
++    }
++
++    /** Запросить микрофон для звонка; ответ придёт в Calls.onMic. */
++    fun requestCallMic() {
++        requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 79)
+     }
+ 
+     private fun openChatPush() {
+@@ -248,6 +283,7 @@
+     override fun onRequestPermissionsResult(req: Int, perms: Array<String>, res: IntArray) {
+         super.onRequestPermissionsResult(req, perms, res)
+         if (req == 77) NativeHost.refresh()
++        if (req == 79) Calls.onMic(res.isNotEmpty() && res[0] == PackageManager.PERMISSION_GRANTED)
+         if (req == 78) {
+             val ok = res.isNotEmpty() && res[0] == PackageManager.PERMISSION_GRANTED
+             NativeHost.micPerm.tryEmit(ok)
+@@ -339,6 +375,7 @@
+     override fun onResume() {
+         super.onResume()
+         ChatJob.appVisible = true
++        if (Build.VERSION.SDK_INT >= 27 && !Calls.busy) { setShowWhenLocked(false); setTurnScreenOn(false) }
+         ScheduleWidget.updateAll(this)
+         NativeHost.refresh()
+         NativeHost.shown.intValue++
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Profile.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Profile.kt
+@@ -491,6 +491,16 @@
+                             Btn(pal, "✏️ Био", Modifier.weight(1f)) { page = "bio" }
+                             Btn(pal, "⚙️ Карточка", Modifier.weight(1f)) { page = "cfg" }
+                         }
++                        if (!c.optBoolean("self") && c.optString("pid").isNotEmpty()) Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++                            Btn(pal, "✉️ Написать", Modifier.weight(1f), kind = 0) {
++                                NativeHost.close(o)
++                                NativeHost.open(Ov.Dm(c.optString("pid"), c.optString("nick"), c.optString("ava")))
++                            }
++                            Btn(pal, "📞 Позвонить", Modifier.weight(1f)) {
++                                NativeHost.close(o)
++                                Calls.start(ctx, c.optString("pid"), c.optString("nick"), c.optString("ava"))
++                            }
++                        }
+                         Spacer(Modifier.height(10.dp))
+                         Btn(pal, "Закрыть", Modifier.fillMaxWidth()) { NativeHost.close(o) }
+                     }
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ClassScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ClassScreen.kt
+@@ -315,6 +315,13 @@
+             }
+         }
+ 
++        item {
++            LaunchedEffect(NativeHost.shown.intValue) { DmStore.refresh(ctx) }
++            Tile(pal, "✉️", "Личные сообщения и звонки", "написать или позвонить однокласснику", badge = if (DmStore.unread > 0) "${DmStore.unread}" else null) {
++                NativeHost.open(Ov.DmList)
++            }
++        }
++
+         // свежая домашка класса
+         item { Sec(pal, "📚 Домашка класса") }
+         if (Club.hw.isEmpty()) item { Msg(pal, "Пока пусто. Сделал ДЗ? Открой «Уроки», нажми на предмет и выложи фото — класс увидит.", null) {} }
