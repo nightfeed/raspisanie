@@ -1,0 +1,14 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 105
+-        versionName = "10.5"
++        versionCode = 106
++        versionName = "10.6"
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/Gate.java b/app/src/main/java/kz/school/raspisanie8d/Gate.java
+--- a/app/src/main/java/kz/school/raspisanie8d/Gate.java
++++ b/app/src/main/java/kz/school/raspisanie8d/Gate.java
+@@ -53 +53 @@
+-    private static String api(Context c) {
++    static String api(Context c) {

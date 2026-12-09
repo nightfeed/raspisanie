@@ -1,0 +1,354 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Ai.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Ai.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Ai.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Ai.kt
+@@ -82,0 +83 @@
++import androidx.compose.ui.graphics.asImageBitmap
+@@ -110,0 +112,2 @@
++    var img by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) // фото к вопросу (только пока чат открыт)
++    var pic = false                                                            // к вопросу было фото
+@@ -112,0 +116,18 @@
++/** Фото задания: уменьшаем до 1600 px, поворачиваем по EXIF, сжимаем в JPEG → base64 для сервера. */
++private fun loadPic(c: Context, uri: android.net.Uri): Pair<String, androidx.compose.ui.graphics.ImageBitmap>? = try {
++    val cr = c.contentResolver
++    val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
++    cr.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
++    var ss = 1; while (maxOf(o.outWidth, o.outHeight) / (ss * 2) >= 1600) ss *= 2
++    var bm = cr.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = ss }) }!!
++    val rot = try { cr.openInputStream(uri)?.use { android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1) } ?: 1 } catch (_: Exception) { 1 }
++    val deg = when (rot) { 6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f }
++    val k = minOf(1f, 1600f / maxOf(bm.width, bm.height))
++    if (deg != 0f || k < 1f) {
++        val mx = android.graphics.Matrix().apply { postScale(k, k); postRotate(deg) }
++        bm = android.graphics.Bitmap.createBitmap(bm, 0, 0, bm.width, bm.height, mx, true)
++    }
++    val out = java.io.ByteArrayOutputStream(); bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out)
++    android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP) to bm.asImageBitmap()
++} catch (_: Throwable) { null }
++
+@@ -126,0 +148 @@
++    var pic by mutableStateOf<Pair<String, androidx.compose.ui.graphics.ImageBitmap>?>(null) // прикреплённое фото
+@@ -128,0 +151,3 @@
++private fun selModel(): JSONObject? { val s = AiS.st ?: return null
++    return s.optJSONArray("models")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.optString("id") == s.optString("sel") } } }
++
+@@ -151 +176 @@
+-    for (m in ms) arr.put(if (m.user) JSONObject().put("r", "u").put("text", m.text) else JSONObject().put("r", "a").put("raw", m.raw).put("th", m.th).put("err", m.err).put("t0", m.t0).put("tA", m.tA))
++    for (m in ms) arr.put(if (m.user) JSONObject().put("r", "u").put("text", m.text).put("pic", m.pic || m.img != null) else JSONObject().put("r", "a").put("raw", m.raw).put("th", m.th).put("err", m.err).put("t0", m.t0).put("tA", m.tA))
+@@ -166 +191 @@
+-            if (m.optString("r") == "u") AiS.msgs.add(AMsg(true, m.optString("text")))
++            if (m.optString("r") == "u") AiS.msgs.add(AMsg(true, m.optString("text")).apply { pic = m.optBoolean("pic") })
+@@ -188 +213 @@
+-    for (m in AiS.msgs) if (m.user) out.put(JSONObject().put("r", "u").put("t", m.text.take(700))) else if (m.done && m.err.isEmpty()) { val a = splitRaw(m).second; if (a.isNotEmpty()) out.put(JSONObject().put("r", "a").put("t", a.take(900))) }
++    for (m in AiS.msgs) if (m.user) out.put(JSONObject().put("r", "u").put("t", (if (m.text.isEmpty() && (m.pic || m.img != null)) "(задание на фото)" else m.text).take(700))) else if (m.done && m.err.isEmpty()) { val a = splitRaw(m).second; if (a.isNotEmpty()) out.put(JSONObject().put("r", "a").put("t", a.take(900))) }
+@@ -255 +280,2 @@
+-        val text = text0.trim(); if (text.isEmpty() || AiS.gen) return
++        val text = text0.trim(); val pic = AiS.pic
++        if ((text.isEmpty() && pic == null) || AiS.gen) return
+@@ -258,4 +284,11 @@
+-        AiS.msgs.add(AMsg(true, text)); AiS.msgs.add(AMsg(false))
+-        AiS.gen = true; AiS.turn = -2; input = ""
+-        ai.send(text, AiS.eff)
+-    }
++        AiS.msgs.add(AMsg(true, text).apply { img = pic?.second; this.pic = pic != null }); AiS.msgs.add(AMsg(false))
++        AiS.gen = true; AiS.turn = -2; input = ""; AiS.pic = null
++        ai.send(text, AiS.eff, pic?.first)
++    }
++    // фото: из галереи или с камеры (камера пишет в shot.jpg через наш провайдер)
++    fun gotPic(u: android.net.Uri?) { if (u == null) return; scope.launch {
++        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadPic(ctx, u) }
++        if (r == null) NativeHost.toast("Не получилось открыть фото") else AiS.pic = r } }
++    val gallery = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { gotPic(it) }
++    val camera = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.TakePicture()) { ok -> if (ok) gotPic(android.net.Uri.fromFile(ApkProvider.shotFile(ctx))) }
++    var picMenu by remember { mutableStateOf(false) }
+@@ -273 +306 @@
+-                    val m = s?.optJSONArray("models")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.optString("id") == s.optString("sel") } }
++                    val m = selModel()
+@@ -274,0 +308 @@
++                        m != null && m.optBoolean("cloud") -> "${m.optString("name")} · сервер ▾"
+@@ -277 +311 @@
+-                        m == null -> ""
++                        m == null || s == null -> ""
+@@ -304,0 +339,8 @@
++                    AiS.pic?.let { p ->
++                        Box(Modifier.padding(bottom = 8.dp)) {
++                            androidx.compose.foundation.Image(p.second, "Фото", Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
++                            Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(22.dp).clip(CircleShape).background(Color(0xAA000000)).bounceClick(scale = .8f) { AiS.pic = null }, contentAlignment = Alignment.Center) {
++                                Text("✕", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
++                            }
++                        }
++                    }
+@@ -307 +349 @@
+-                        decorationBox = { inner -> Box { if (input.isEmpty()) Text("Спроси что угодно", color = pal.mut, fontSize = 16.sp); inner() } })
++                        decorationBox = { inner -> Box { if (input.isEmpty()) Text(if (AiS.pic != null) "Что сделать с фото? (можно пусто — решит)" else "Спроси что угодно", color = pal.mut, fontSize = 16.sp); inner() } })
+@@ -309,0 +352,16 @@
++                        Box {
++                            Box(Modifier.size(34.dp).bounceClick(scale = .85f) { picMenu = true }.clip(CircleShape).background(pal.card), contentAlignment = Alignment.Center) {
++                                Text("📷", fontSize = 16.sp)
++                            }
++                            androidx.compose.material3.DropdownMenu(picMenu, { picMenu = false }, Modifier.background(pal.card2)) {
++                                androidx.compose.material3.DropdownMenuItem({ Text("📸  Сфоткать", color = pal.ink) }, {
++                                    picMenu = false
++                                    try { ApkProvider.shotFile(ctx).delete(); camera.launch(ApkProvider.shotUri(ctx)) } catch (_: Exception) { NativeHost.toast("Камера не открылась") }
++                                })
++                                androidx.compose.material3.DropdownMenuItem({ Text("🖼  Из галереи", color = pal.ink) }, {
++                                    picMenu = false
++                                    try { gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) } catch (_: Exception) { NativeHost.toast("Галерея не открылась") }
++                                })
++                            }
++                        }
++                        Spacer(Modifier.width(8.dp))
+@@ -316 +374 @@
+-                        val canSend = AiS.gen || input.isNotBlank()
++                        val canSend = AiS.gen || input.isNotBlank() || AiS.pic != null
+@@ -328 +386 @@
+-                Text("Работает без интернета, прямо на телефоне. Может ошибаться.", color = pal.mut, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp))
++                Text(if (selModel()?.optBoolean("cloud") == true) "Модель на сервере — нужен интернет. Может ошибаться." else "Работает прямо на телефоне. Может ошибаться.", color = pal.mut, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp))
+@@ -404,0 +463 @@
++    Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+@@ -406,0 +466,3 @@
++        val cloud = m.optBoolean("cloud")
++        if (i == 0 || ms.optJSONObject(i - 1)?.optBoolean("cloud") != cloud)
++            Text(if (cloud) "☁️  На сервере — умнее, нужен интернет" else "📱  На телефоне — без интернета", color = pal.mut, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = if (i == 0) 0.dp else 8.dp, bottom = 6.dp))
+@@ -413 +475 @@
+-                Text("${m.optString("desc")} · ${mb(m.optLong("size"))}", color = pal.mut, fontSize = 12.sp)
++                Text(if (cloud) m.optString("desc") else "${m.optString("desc")} · ${mb(m.optLong("size"))}", color = pal.mut, fontSize = 12.sp)
+@@ -415 +477,2 @@
+-                if (dl != null) {
++                if (cloud) { if (s.optString("sel") != m.optString("id")) Btn(pal, "Выбрать", kind = 0) { ai.select(m.optString("id")); AiS.need = true; refresh() } }
++                else if (dl != null) {
+@@ -427 +490,2 @@
+-    Text("Модель хранится только на этом телефоне, вопросы никуда не отправляются. Свободно: ${mb(s.optLong("free"))}." +
++    }
++    Text("Модели на телефоне работают без интернета, вопросы никуда не уходят. Модели на сервере умнее и сами видят фото (у остальных фото сначала читает сервер). Свободно: ${mb(s.optLong("free"))}." +
+@@ -466 +530 @@
+-            Text("Я работаю прямо на твоём телефоне — без интернета", color = pal.mut, fontSize = 15.sp, modifier = Modifier.padding(vertical = 10.dp))
++            Text(if (selModel()?.optBoolean("cloud") == true) "Можно прислать фото задачи — нажми 📷" else "Я работаю прямо на твоём телефоне — без интернета", color = pal.mut, fontSize = 15.sp, modifier = Modifier.padding(vertical = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+@@ -480,2 +544,4 @@
+-        Box(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)).background(pal.tonal).padding(horizontal = 14.dp, vertical = 10.dp)) {
+-            androidx.compose.foundation.text.selection.SelectionContainer { Text(m.text, color = pal.ink, fontSize = 16.sp) }
++        m.img?.let { androidx.compose.foundation.Image(it, "Фото", Modifier.padding(bottom = 4.dp).widthIn(max = 220.dp).heightIn(max = 260.dp).clip(RoundedCornerShape(16.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Fit) }
++        val t = if (m.img == null && m.pic) "📷 " + m.text.ifEmpty { "фото задания" } else m.text
++        if (t.isNotEmpty()) Box(Modifier.widthIn(max = 300.dp).clip(RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)).background(pal.tonal).padding(horizontal = 14.dp, vertical = 10.dp)) {
++            androidx.compose.foundation.text.selection.SelectionContainer { Text(t, color = pal.ink, fontSize = 16.sp) }
+@@ -483 +549 @@
+-        Text("⧉", color = pal.mut, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp, end = 4.dp).bounceClick(scale = .8f) { copyText(ctx, m.text); NativeHost.toast("Скопировано") }.padding(4.dp))
++        if (m.text.isNotEmpty()) Text("⧉", color = pal.mut, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp, end = 4.dp).bounceClick(scale = .8f) { copyText(ctx, m.text); NativeHost.toast("Скопировано") }.padding(4.dp))
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/LocalAi.java b/overlay/app/src/main/java/kz/school/raspisanie8d/LocalAi.java
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/LocalAi.java
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/LocalAi.java
+@@ -44,0 +45,2 @@
++        /** cloud — модель на сервере (Workers AI); vis — понимает фото сама. */
++        final boolean cloud, vis, gemma;
+@@ -45,0 +48,3 @@
++            this(id, name, desc, url, file, size, false, false);
++        }
++        Model(String id, String name, String desc, String url, String file, long size, boolean cloud, boolean vis) {
+@@ -46,0 +52 @@
++            this.cloud = cloud; this.vis = vis; this.gemma = id.startsWith("gemma");
+@@ -49,0 +56,4 @@
++    static Model cloud(String id, String name, String desc, boolean vis) {
++        return new Model(id, name, desc, "", "", 0, true, vis);
++    }
++
+@@ -50,0 +61,3 @@
++            cloud("gptoss", "GPT-OSS 120B", "Самая умная · для сложных задач", false),
++            cloud("qwen", "Qwen 3.8", "Умная · сама понимает фото", true),
++            cloud("gemma", "Gemma 4", "Быстрая · сама понимает фото", true),
+@@ -56,0 +70,3 @@
++            new Model("gemma4-e2b", "Gemma 4 E2B", "Gemma 4 · умнее Qwen, для мощных телефонов",
++                    "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
++                    "gemma4-e2b.litertlm", 2_590_000_000L),
+@@ -112 +128 @@
+-    private boolean have(Model m) { return new File(dir(), m.file).isFile(); }
++    private boolean have(Model m) { return m.cloud || new File(dir(), m.file).isFile(); }
+@@ -118 +134 @@
+-        for (Model x : MODELS) if (have(x)) return x.id;
++        for (Model x : MODELS) if (!x.cloud && have(x)) return x.id;
+@@ -129,3 +145,4 @@
+-                j.put("id", m.id).put("name", m.name).put("desc", m.desc).put("size", m.size).put("have", have(m));
+-                File part = new File(dir(), m.file + ".part");
+-                j.put("part", part.isFile() ? part.length() : 0);
++                j.put("id", m.id).put("name", m.name).put("desc", m.desc).put("size", m.size).put("have", have(m))
++                        .put("cloud", m.cloud).put("vis", m.vis);
++                File part = m.cloud ? null : new File(dir(), m.file + ".part");
++                j.put("part", part != null && part.isFile() ? part.length() : 0);
+@@ -146,0 +164,2 @@
++        Model m = model(id);
++        if (m != null && !m.cloud) cloudHist = new JSONArray(); // история облака не нужна локальной модели и наоборот
+@@ -153 +172 @@
+-        if (m == null || dlThread != null || have(m)) return;
++        if (m == null || m.cloud || dlThread != null || have(m)) return;
+@@ -223 +242 @@
+-        if (m == null) return;
++        if (m == null || m.cloud) return;
+@@ -247,0 +267 @@
++        if (m.cloud) return true;
+@@ -326,0 +347,6 @@
++            JSONArray ch = new JSONArray();
++            try {
++                JSONArray a = new JSONArray(hist == null ? "[]" : hist);
++                for (int i = 0; i < a.length(); i++) ch.put(a.getJSONObject(i));
++            } catch (Exception ignored) {}
++            cloudHist = ch;
+@@ -329 +355,2 @@
+-            if (engine != null) ensureConv(); // модель грузится только когда реально спросили
++            Model sm = model(selected());
++            if (engine != null && sm != null && !sm.cloud) ensureConv(); // модель грузится только когда реально спросили
+@@ -337,0 +365,115 @@
++    /* ---------------- модели на сервере и фото ---------------- */
++
++    private volatile JSONArray cloudHist = new JSONArray();
++    private volatile HttpURLConnection cloudConn;
++
++    private HttpURLConnection clubConn(String path, int readMs) throws Exception {
++        String api = Gate.api(app);
++        if (!api.startsWith("https://")) throw new IllegalStateException("Сервер не настроен");
++        HttpURLConnection h = (HttpURLConnection) new URL(api + "/club/" + path).openConnection();
++        h.setRequestProperty("X-Hwid", Gate.hwid(app));
++        h.setRequestProperty("User-Agent", "Raspisanie-app");
++        h.setConnectTimeout(15_000);
++        h.setReadTimeout(readMs);
++        return h;
++    }
++
++    private static void postJson(HttpURLConnection h, JSONObject body) throws Exception {
++        byte[] b = body.toString().getBytes("UTF-8");
++        h.setRequestMethod("POST");
++        h.setDoOutput(true);
++        h.setFixedLengthStreamingMode(b.length);
++        h.setRequestProperty("Content-Type", "application/json; charset=utf-8");
++        try (java.io.OutputStream os = h.getOutputStream()) { os.write(b); }
++    }
++
++    private static String readAll(InputStream in) throws Exception {
++        if (in == null) return "";
++        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
++        byte[] buf = new byte[8192];
++        int n;
++        while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
++        return b.toString("UTF-8");
++    }
++
++    private static String errOf(String body, int code) {
++        try { String e = new JSONObject(body).optString("error", ""); if (!e.isEmpty()) return e; } catch (Exception ignored) {}
++        return code == 403 ? "Нет доступа к серверу" : "Сервер ответил ошибкой " + code;
++    }
++
++    /** Фото → текст условия (сервер читает фото), чтобы модель на телефоне могла решить задание с фото. */
++    private String ocr(String img, String q) throws Exception {
++        HttpURLConnection h = clubConn("ai/ocr", 90_000);
++        try {
++            postJson(h, new JSONObject().put("img", img).put("q", q));
++            int code = h.getResponseCode();
++            String body = readAll(code < 400 ? h.getInputStream() : h.getErrorStream());
++            JSONObject o = new JSONObject(body);
++            if (!o.optBoolean("ok")) throw new IllegalStateException(errOf(body, code));
++            return o.optString("text", "");
++        } finally {
++            h.disconnect();
++        }
++    }
++
++    /** Ответ модели на сервере: строки JSON {t:"текст"} / {k:"мысли"} / {e:"ошибка"}. */
++    private void cloudTurn(Model m, String text, String effort, String img, int my) {
++        StringBuilder ans = new StringBuilder();
++        String err = null;
++        HttpURLConnection h = null;
++        try {
++            h = clubConn("ai/chat", 120_000);
++            cloudConn = h;
++            JSONObject body = new JSONObject().put("model", m.id).put("sys", system).put("q", text)
++                    .put("eff", effort).put("msgs", cloudHist);
++            if (img != null && !img.isEmpty()) body.put("img", img);
++            postJson(h, body);
++            int code = h.getResponseCode();
++            String ct = String.valueOf(h.getContentType());
++            if (code >= 400 || !ct.contains("ndjson")) {
++                String b = readAll(code < 400 ? h.getInputStream() : h.getErrorStream());
++                throw new IllegalStateException(errOf(b, code));
++            }
++            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(h.getInputStream(), "UTF-8"))) {
++                String line;
++                while ((line = r.readLine()) != null) {
++                    if (cancelAt > 0) break;
++                    if (line.isEmpty()) continue;
++                    JSONObject o;
++                    try { o = new JSONObject(line); } catch (Exception e) { continue; }
++                    if (o.has("e")) { err = o.optString("e"); break; }
++                    String t = o.optString("t", ""), k = o.optString("k", "");
++                    if (t.isEmpty() && k.isEmpty()) continue;
++                    ans.append(t);
++                    JSONObject ev = tev("tok", my);
++                    ev.put("text", t).put("think", k);
++                    emit(ev);
++                }
++            }
++        } catch (Throwable t) {
++            if (cancelAt == 0) err = t instanceof java.net.UnknownHostException || t instanceof java.net.ConnectException
++                    || t instanceof java.net.SocketTimeoutException ? "Нет связи с сервером. Проверь интернет." : t.getMessage();
++        } finally {
++            cloudConn = null;
++            if (h != null) try { h.disconnect(); } catch (Throwable ignored) {}
++        }
++        if (err != null) {
++            JSONObject o = tev("err", my);
++            try { o.put("msg", err); } catch (Exception ignored) {}
++            emit(o);
++        }
++        String a = ans.toString().replaceAll("(?s)<think>.*?</think>", "").trim();
++        if (!a.isEmpty()) {
++            try {
++                String q = text.isEmpty() && img != null ? "(задание на фото)" : text;
++                cloudHist.put(new JSONObject().put("r", "u").put("t", q.length() > 2000 ? q.substring(0, 2000) : q));
++                cloudHist.put(new JSONObject().put("r", "a").put("t", a.length() > 4000 ? a.substring(0, 4000) : a));
++                if (cloudHist.length() > 16) {
++                    JSONArray x = new JSONArray();
++                    for (int i = cloudHist.length() - 16; i < cloudHist.length(); i++) x.put(cloudHist.get(i));
++                    cloudHist = x;
++                }
++            } catch (Exception ignored) {}
++        }
++    }
++
+@@ -347 +489,4 @@
+-    public void send(String text, String effort) {
++    public void send(String text, String effort) { send(text, effort, null); }
++
++    /** img — фото задания (JPEG в base64) или null. */
++    public void send(String text0, String effort, String img) {
+@@ -352,0 +498,28 @@
++            Model sm = model(selected());
++            if (sm != null && sm.cloud) {
++                cloudTurn(sm, text0, effort, img, my);
++                busy = false;
++                emit(tev("done", my));
++                return;
++            }
++            String text = text0;
++            if (img != null && !img.isEmpty()) {
++                // модель на телефоне фото не видит: сервер переписывает условие текстом
++                try {
++                    JSONObject th = tev("tok", my);
++                    th.put("text", "").put("think", "📷 Читаю фото на сервере…\n");
++                    emit(th);
++                    String o = ocr(img, text0);
++                    JSONObject th2 = tev("tok", my);
++                    th2.put("text", "").put("think", "Что на фото:\n" + o + "\n\n");
++                    emit(th2);
++                    text = "Задание с фото:\n" + o + "\n\n" + (text0.isEmpty() ? "Реши это задание. Покажи решение по шагам и ответ." : text0);
++                } catch (Throwable t) {
++                    JSONObject o = tev("err", my);
++                    try { o.put("msg", "Фото не прочиталось: " + (t instanceof java.io.IOException ? "нет связи с сервером" : t.getMessage())); } catch (Exception ignored) {}
++                    emit(o);
++                    busy = false;
++                    emit(tev("done", my));
++                    return;
++                }
++            }
+@@ -357 +530,2 @@
+-            String msg = think ? text : text + " /no_think";
++            // «/no_think» понимает только Qwen; Gemma просто не думает без бюджета
++            String msg = think || sm == null || sm.gemma ? text : text + " /no_think";
+@@ -423,0 +598,2 @@
++        HttpURLConnection cc = cloudConn;
++        if (cc != null) new Thread(() -> { try { cc.disconnect(); } catch (Throwable ignored) {} }).start();
