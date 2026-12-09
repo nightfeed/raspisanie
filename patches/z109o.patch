@@ -1,0 +1,295 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Fx.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Fx.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Fx.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Fx.kt
+@@ -94,0 +95,12 @@
++    // Пакетная отрисовка: сотни частиц уходят в GPU несколькими вызовами drawPoints/drawLines вместо сотен drawCircle
++    private val pp = android.graphics.Paint().apply { isAntiAlias = true; strokeCap = android.graphics.Paint.Cap.ROUND; style = android.graphics.Paint.Style.STROKE }
++    private var bufs = Array(0) { FloatArray(0) }
++    private var cnt = IntArray(0)
++    private fun bins(n: Int, cap: Int) {
++        if (bufs.size != n || (bufs.isNotEmpty() && bufs[0].size < cap)) { bufs = Array(n) { FloatArray(cap) }; cnt = IntArray(n) } else java.util.Arrays.fill(cnt, 0)
++    }
++    private fun put(b: Int, x: Float, y: Float) { val a = bufs[b]; val c = cnt[b]; if (c + 1 < a.size) { a[c] = x; a[c + 1] = y; cnt[b] = c + 2 } }
++    private fun pts(nc: android.graphics.Canvas, b: Int, color: Int, d: Float) {
++        if (cnt[b] == 0) return
++        pp.color = color; pp.strokeWidth = d; nc.drawPoints(bufs[b], 0, cnt[b], pp)
++    }
+@@ -125 +137,8 @@
+-                for (s in ps) { val al = .25f + .75f * abs(sin(t * s.c + s.b)); drawCircle(if (s.d > 0) A(al) else Color.White.copy(alpha = al), s.a, Offset(s.x, s.y)) }
++                // 8 ступеней яркости × 2 размера × 2 цвета = до 32 вызовов вместо сотен
++                bins(32, ps.size * 2 + 2)
++                for (s in ps) { val al = .25f + .75f * abs(sin(t * s.c + s.b)); val lv = (al * 7.99f).toInt(); val big = if (s.a > 2.5f) 1 else 0
++                    put(lv * 4 + big * 2 + (if (s.d > 0) 1 else 0), s.x, s.y) }
++                val nc = drawContext.canvas.nativeCanvas
++                for (lv in 0 until 8) { val al = (lv + .5f) / 8f
++                    for (big in 0..1) { val d = if (big == 1) 6.5f else 3.4f
++                        pts(nc, lv * 4 + big * 2, Color.White.copy(alpha = al).toArgb(), d); pts(nc, lv * 4 + big * 2 + 1, A(al).toArgb(), d) } }
+@@ -132 +151,4 @@
+-                for (s in ps) drawCircle(Color.White.copy(alpha = .3f + .5f * abs(sin(t * .8f + s.b))), s.a, Offset(s.x, s.y))
++                bins(8, ps.size * 2 + 2)
++                for (s in ps) put(((.3f + .5f * abs(sin(t * .8f + s.b)) - .3f) / .5f * 7.99f).toInt().coerceIn(0, 7), s.x, s.y)
++                val ncm = drawContext.canvas.nativeCanvas
++                for (lv in 0 until 8) pts(ncm, lv, Color.White.copy(alpha = .3f + .5f * (lv + .5f) / 8f).toArgb(), 4f)
+@@ -153,2 +175,5 @@
+-            "snow" -> for (s in ps) { s.y += s.b * dt; s.x += sin(t + s.c) * .8f * dt; if (s.y > h + 10) { s.y = -10f; s.x = r(0f, w) }
+-                drawCircle(Color.White.copy(alpha = .8f), s.a, Offset(s.x, s.y)) }
++            "snow" -> { bins(5, ps.size * 2 + 2)
++                for (s in ps) { s.y += s.b * dt; s.x += sin(t + s.c) * .8f * dt; if (s.y > h + 10) { s.y = -10f; s.x = r(0f, w) }
++                    put(((s.a - 2.5f) / 5.5f * 5f).toInt().coerceIn(0, 4), s.x, s.y) }
++                val nc = drawContext.canvas.nativeCanvas; val col = Color.White.copy(alpha = .8f).toArgb()
++                for (b in 0 until 5) pts(nc, b, col, 2f * (2.5f + (b + .5f) * 1.1f)) }
+@@ -162,2 +187,4 @@
+-            "rain" -> for (d in ps) { d.y += d.b * dt; d.x -= d.b * .15f * dt; if (d.y > h) { d.y = -d.a; d.x = r(0f, w * 1.1f) }
+-                drawLine(B(.45f), Offset(d.x, d.y), Offset(d.x + d.a * .15f, d.y - d.a), 2.5f) }
++            "rain" -> { bins(1, ps.size * 4 + 4); val a = bufs[0]; var c = 0
++                for (d in ps) { d.y += d.b * dt; d.x -= d.b * .15f * dt; if (d.y > h) { d.y = -d.a; d.x = r(0f, w * 1.1f) }
++                    if (c + 4 <= a.size) { a[c] = d.x; a[c + 1] = d.y; a[c + 2] = d.x + d.a * .15f; a[c + 3] = d.y - d.a; c += 4 } }
++                pp.color = B(.45f).toArgb(); pp.strokeWidth = 2.5f; drawContext.canvas.nativeCanvas.drawLines(a, 0, c, pp) }
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -142,0 +143,8 @@
++            // «Пульс»: чистый чёрный (OLED), без стекла и свечений — всё держится на линиях и шрифте
++            if (style == "pulse") return Pal(
++                bg = Color.Black, bg2 = hsl(h, 30 * k, 10f), card = hsl(h, 10 * k, 7f), card2 = hsl(h, 10 * k, 10.5f),
++                tonal = hsl(h, 30 * k, 11f), line = hsl(h, 8 * k, 16f), ink = Color(0xFFF2F2F2), mut = hsl(h, 6 * k, 56f),
++                pink = if (gray) Color(0xFFEDEDED) else Color(acc), pink2 = if (gray) Color(0xFF8A8A8A) else hsl(h + 35, sat, 58f),
++                mint = if (gray) Color(0xFFEDEDED) else Color(acc), on = if (gray || l0 > 62) Color(0xFF111111) else Color.White,
++                style = style,
++            )
+@@ -405,0 +414 @@
++    if (pal.style == "pulse") { PulseHeader(pal, title, "$wd · ${c.get(Calendar.DAY_OF_MONTH)} $mon", rot) { scope.launch { rot.animateTo(rot.value + 120f, spring(dampingRatio = .5f, stiffness = 300f)) }; NativeHost.settings() }; return }
+@@ -429,0 +439,21 @@
++/** «Пульс»: точка-индикатор, дата капсом в разрядку и крупный плотный заголовок. */
++@Composable
++private fun PulseHeader(pal: Pal, title: String, date: String, rot: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, onGear: () -> Unit) {
++    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Top) {
++        Column(Modifier.weight(1f)) {
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                Box(Modifier.size(6.dp).clip(CircleShape).background(pal.pink))
++                Spacer(Modifier.width(8.dp))
++                Text(date.uppercase(), color = pal.mut, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp, maxLines = 1)
++            }
++            Spacer(Modifier.height(6.dp))
++            Text(title, color = pal.ink, fontSize = 38.sp, lineHeight = 39.sp, fontWeight = FontWeight.Black, letterSpacing = (-1.4).sp)
++        }
++        Box(
++            Modifier.size(44.dp).bounceClick { onGear() }.clip(CircleShape).border(1.dp, pal.line, CircleShape),
++            contentAlignment = Alignment.Center,
++        ) { Icon(Icons.Filled.Settings, "Настройки", tint = pal.ink, modifier = Modifier.size(21.dp).graphicsLayer { rotationZ = rot.value }) }
++    }
++    Spacer(Modifier.height(18.dp))
++}
++
+@@ -468 +498,2 @@
+-    val navShape = RoundedCornerShape(if (aura) 32.dp else 24.dp)
++    val pulse = pal.style == "pulse"
++    val navShape = RoundedCornerShape(if (aura) 32.dp else if (pulse) 22.dp else 24.dp)
+@@ -473 +504,2 @@
+-            .then(if (aura) Modifier.background(Brush.verticalGradient(listOf(pal.card2, pal.card))).border(1.dp, auraEdge(pal), navShape)
++            .then(if (pulse) Modifier.background(pal.card).border(1.dp, pal.line, navShape)
++                  else if (aura) Modifier.background(Brush.verticalGradient(listOf(pal.card2, pal.card))).border(1.dp, auraEdge(pal), navShape)
+@@ -527 +559,8 @@
+-                if (aura) {
++                if (pulse) {
++                    // «Пульс»: вместо капсулы — тонкая черта снизу, тянется между вкладками, как жидкость
++                    val bw = 18.dp.toPx() + stretch * w * .8f + grow * 2
++                    val cx = (l + r) / 2
++                    drawRoundRect(pal.pink.copy(alpha = .07f + .08f * p), topLeft = tl, size = sz, cornerRadius = cr)
++                    drawRoundRect(pal.pink, topLeft = Offset(cx - bw / 2, size.height - 4.dp.toPx()), size = androidx.compose.ui.geometry.Size(bw, 3.dp.toPx()),
++                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
++                } else if (aura) {
+@@ -556 +595 @@
+-                    val tint by androidx.compose.animation.animateColorAsState(if (on) (if (aura) pal.ink else pal.on) else pal.mut, tween(160), label = "tint")
++                    val tint by androidx.compose.animation.animateColorAsState(if (on) (if (pulse) pal.pink else if (aura) pal.ink else pal.on) else pal.mut, tween(160), label = "tint")
+@@ -567 +606 @@
+-                    Text(item.label, color = if (aura) pal.ink else pal.on, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
++                    Text(item.label, color = if (aura || pulse) pal.ink else pal.on, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+@@ -592,0 +632,5 @@
++    if (pal.style == "pulse") {
++        // плоская плитка без рамки и градиента — самая дешёвая отрисовка
++        Box(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.card).padding(horizontal = 16.dp, vertical = 14.dp)) { content() }
++        return
++    }
+@@ -608,0 +653,8 @@
++    if (pal.style == "pulse") {
++        // без коробки: слева светящаяся черта акцента, дальше — крупные цифры прямо на чёрном
++        Box(Modifier.fillMaxWidth().drawBehind {
++            val bw = 3.dp.toPx()
++            drawRoundRect(pal.pink, size = androidx.compose.ui.geometry.Size(bw, size.height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(bw / 2))
++        }.padding(start = 18.dp, top = 2.dp, bottom = 6.dp)) { content() }
++        return
++    }
+@@ -674 +726 @@
+-    val bs = RoundedCornerShape(if (aura) 16.dp else 14.dp)
++    val bs = RoundedCornerShape(if (aura) 16.dp else if (pal.style == "pulse") 12.dp else 14.dp)
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+@@ -46,0 +47 @@
++import androidx.compose.animation.core.animateFloat
+@@ -167,0 +169,9 @@
++                        if (pal.style == "pulse") {
++                            // «Пульс»: тёмная плашка и черта акцента снизу вместо цветной заливки
++                            drawRoundRect(pal.card2, topLeft = androidx.compose.ui.geometry.Offset(x - grow / 2, 2.dp.toPx() + f * 6.dp.toPx()),
++                                size = androidx.compose.ui.geometry.Size(w + grow, size.height - 4.dp.toPx() - f * 12.dp.toPx()),
++                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()))
++                            drawRoundRect(pal.pink, topLeft = androidx.compose.ui.geometry.Offset(x + w * .3f, size.height - 8.dp.toPx() - f * 6.dp.toPx()),
++                                size = androidx.compose.ui.geometry.Size(w * .4f, 3.dp.toPx()), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
++                            return@drawBehind
++                        }
+@@ -187 +197,2 @@
+-                                val ink = androidx.compose.ui.graphics.lerp(pal.ink, pal.on, near)
++                                val onC = if (pal.style == "pulse") pal.ink else pal.on
++                                val ink = androidx.compose.ui.graphics.lerp(pal.ink, onC, near)
+@@ -189 +200 @@
+-                                Text("${x.get(Calendar.DAY_OF_MONTH)}", color = androidx.compose.ui.graphics.lerp(pal.mut, pal.on.copy(alpha = .8f), near), fontSize = 11.sp)
++                                Text("${x.get(Calendar.DAY_OF_MONTH)}", color = androidx.compose.ui.graphics.lerp(pal.mut, onC.copy(alpha = .8f), near), fontSize = 11.sp)
+@@ -243,0 +255,16 @@
++        if (pal.style == "pulse") {
++            // «Пульс»: уроки — точки на одной линии времени, пройденная часть линии светится акцентом
++            list.forEachIndexed { i, l ->
++                val cur = isToday && st.type == "les" && st.i == i
++                val past = (isToday && (st.type == "done" || ((st.type == "les" || st.type == "brk") && i < st.i))) || (!isToday && day.before(today))
++                val brk = if (i < list.size - 1) mins(list[i + 1].start) - mins(l.end) else 0
++                val brkNow = isToday && st.type == "brk" && st.i == i + 1
++                Box(Modifier.appear(i + 3)) {
++                    PulseRow(pal, i, l, cur, past, i == 0, i == list.size - 1, if (cur) st.prog else null, brk, brkNow,
++                        HwCount.map["$dIso|${skey(l.subject)}"] ?: 0) {
++                        NativeHost.open(Ov.Hw(l.subject, dIso, if (data.hasDays) l.hw else "", i))
++                    }
++                }
++            }
++            return@Column
++        }
+@@ -284 +311 @@
+-                    Timer(fmt(st.left), "до звонка", st.prog, ink)
++                    Timer(fmt(st.left), "до звонка", st.prog, ink, pal)
+@@ -290 +317 @@
+-                    Timer(fmt(st.left), "до урока", st.prog, ink)
++                    Timer(fmt(st.left), "до урока", st.prog, ink, pal)
+@@ -295 +322 @@
+-                    Timer(fmt(st.left), "до начала", null, ink)
++                    Timer(fmt(st.left), "до начала", null, ink, pal)
+@@ -327 +354,17 @@
+-private fun Timer(t: String, under: String, prog: Float?, c: Color) {
++private fun Timer(t: String, under: String, prog: Float?, c: Color, pal: Pal) {
++    if (pal.style == "pulse") {
++        // огромные цифры одинаковой ширины (не прыгают каждую секунду) и тонкая линия прогресса
++        Text(t, color = c, fontSize = 64.sp, lineHeight = 66.sp, fontWeight = FontWeight.Black, letterSpacing = (-2.5).sp,
++            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.padding(top = 8.dp))
++        Text(under.uppercase(), color = pal.mut, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
++        if (prog != null) {
++            val p by animateFloatAsState(prog.coerceIn(0f, 1f), spring(stiffness = 60f), label = "p")
++            Spacer(Modifier.height(12.dp))
++            Box(Modifier.fillMaxWidth().height(2.dp).drawBehind {
++                drawRect(pal.line)
++                drawRect(pal.pink, size = androidx.compose.ui.geometry.Size(size.width * p, size.height))
++                drawCircle(pal.pink, 4.dp.toPx(), androidx.compose.ui.geometry.Offset(size.width * p, size.height / 2))
++            })
++        }
++        return
++    }
+@@ -393,0 +437,71 @@
++
++/** «Пульс»: строка урока на линии времени. Линия, точка и подсветка рисуются одним drawBehind — без вложенных фонов и рамок. */
++@Composable
++private fun PulseRow(pal: Pal, i: Int, l: NLesson, cur: Boolean, past: Boolean, first: Boolean, last: Boolean, prog: Float?,
++                     brk: Int, brkNow: Boolean, hwN: Int, onClick: () -> Unit) {
++    // пульсирует только точка текущего урока; в лёгком режиме — стоит на месте
++    val beat: androidx.compose.runtime.State<Float> = if (cur && !Perf.lite) {
++        val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "beat")
++        inf.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(1600), androidx.compose.animation.core.RepeatMode.Restart), label = "b")
++    } else remember { androidx.compose.runtime.mutableStateOf(0f) }
++    val pr = prog?.coerceIn(0f, 1f) ?: 0f
++    val dim = if (past) .42f else 1f
++    Row(
++        Modifier.fillMaxWidth().bounceClick(scale = .98f) { onClick() }.drawBehind {
++            val rx = 69.dp.toPx(); val ny = 23.dp.toPx(); val sw = 2.dp.toPx()
++            if (cur) drawRoundRect(
++                Brush.horizontalGradient(listOf(pal.pink.copy(alpha = .14f), Color.Transparent), startX = rx + 10.dp.toPx(), endX = size.width),
++                topLeft = androidx.compose.ui.geometry.Offset(rx + 10.dp.toPx(), 0f),
++                size = androidx.compose.ui.geometry.Size(size.width - rx - 10.dp.toPx(), size.height),
++                cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()),
++            )
++            val lit = pal.pink.copy(alpha = .85f)
++            if (!first) drawLine(if (past || cur) lit else pal.line, androidx.compose.ui.geometry.Offset(rx, 0f), androidx.compose.ui.geometry.Offset(rx, ny), sw)
++            if (!last) {
++                drawLine(if (past) lit else pal.line, androidx.compose.ui.geometry.Offset(rx, ny), androidx.compose.ui.geometry.Offset(rx, size.height), sw)
++                if (cur && pr > 0f) drawLine(lit, androidx.compose.ui.geometry.Offset(rx, ny), androidx.compose.ui.geometry.Offset(rx, ny + (size.height - ny) * pr), sw)
++            }
++            when {
++                cur -> {
++                    val b = beat.value
++                    if (b > 0f) drawCircle(pal.pink.copy(alpha = .45f * (1f - b)), 6.dp.toPx() + 12.dp.toPx() * b, androidx.compose.ui.geometry.Offset(rx, ny))
++                    drawCircle(pal.pink, 6.dp.toPx(), androidx.compose.ui.geometry.Offset(rx, ny))
++                    drawCircle(pal.bg, 2.dp.toPx(), androidx.compose.ui.geometry.Offset(rx, ny))
++                }
++                past -> drawCircle(lit, 4.dp.toPx(), androidx.compose.ui.geometry.Offset(rx, ny))
++                else -> {
++                    drawCircle(pal.bg, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(rx, ny))
++                    drawCircle(pal.mut, 5.dp.toPx(), androidx.compose.ui.geometry.Offset(rx, ny), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
++                }
++            }
++        }.padding(top = 12.dp, bottom = if (last) 12.dp else 4.dp, end = 12.dp),
++    ) {
++        Column(Modifier.width(54.dp).alpha(dim), horizontalAlignment = Alignment.End) {
++            Text(l.start, color = if (cur) pal.pink else pal.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold,
++                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
++            Text(l.end, color = pal.mut, fontSize = 12.sp, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
++        }
++        Spacer(Modifier.width(30.dp))
++        Column(Modifier.weight(1f)) {
++            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.alpha(dim)) {
++                Column(Modifier.weight(1f)) {
++                    Text(if (cur) "СЕЙЧАС · ${i + 1} УРОК" else "${i + 1} УРОК", color = if (cur) pal.pink else pal.mut, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
++                    Text(l.subject, color = pal.ink, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
++                        textDecoration = if (l.chg == "off") androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
++                }
++                if (l.room.isNotEmpty()) Text(if (l.room == "Спортзал" || l.room == "с/з") "с/з" else l.room, color = if (cur) pal.pink else pal.ink,
++                    fontSize = 15.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 8.dp))
++            }
++            if (l.chg == "off") Text("Урока не будет", color = pal.pink, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
++            else if (l.chg == "edit") Text("✎ изменено для класса", color = pal.pink, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
++            if (l.hw.isNotEmpty()) Text(l.hw, color = pal.mut, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp).alpha(dim))
++            if (hwN > 0) Text("📷 ДЗ от класса: $hwN", color = pal.pink, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 3.dp))
++            if (l.mark != null || l.sor != null || l.soch != null) Box(Modifier.padding(top = 6.dp)) { LessonMarks(l) }
++            if (brk > 0) Text(
++                (if (brkNow) "● перемена $brk мин · сейчас" else "перемена $brk мин"),
++                color = if (brkNow) pal.pink else pal.mut.copy(alpha = .7f), fontSize = 11.sp, fontWeight = if (brkNow) FontWeight.Bold else FontWeight.Normal,
++                modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
++            ) else if (!last) Spacer(Modifier.height(14.dp))
++        }
++    }
++}
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+@@ -71 +71 @@
+-private val STYLES = listOf("aura" to "✦ Аура", "grad" to "Градиент", "material" to "Material 3", "glass" to "Liquid Glass", "minimal" to "Минимализм")
++private val STYLES = listOf("pulse" to "◉ Пульс", "aura" to "✦ Аура", "grad" to "Градиент", "material" to "Material 3", "glass" to "Liquid Glass", "minimal" to "Минимализм")
+@@ -241,0 +242,11 @@
++            "pulse" -> Box(Modifier.fillMaxSize().background(Color.Black).drawBehind {
++                // линия времени: пройденное — акцентом, текущая точка, впереди — пустые кружки
++                val x = size.width * .18f; val ys = floatArrayOf(.15f, .5f, .85f).map { it * size.height }
++                drawLine(pal.pink, Offset(x, ys[0]), Offset(x, ys[1]), 2.dp.toPx())
++                drawLine(pal.line, Offset(x, ys[1]), Offset(x, ys[2]), 2.dp.toPx())
++                drawCircle(pal.pink, 3.dp.toPx(), Offset(x, ys[0]))
++                drawCircle(pal.pink.copy(alpha = .3f), 7.dp.toPx(), Offset(x, ys[1])); drawCircle(pal.pink, 4.dp.toPx(), Offset(x, ys[1]))
++                drawCircle(pal.mut, 3.dp.toPx(), Offset(x, ys[2]), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
++                for ((k, y) in ys.withIndex()) drawRoundRect(if (k == 1) pal.ink else pal.mut.copy(alpha = .5f), Offset(x + 9.dp.toPx(), y - 2.dp.toPx()),
++                    androidx.compose.ui.geometry.Size(size.width * (if (k == 1) .55f else .4f), 4.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
++            })
+diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,4 +1,5 @@
+-Версия 10.5
+-• Личные сообщения: нажми на аватарку человека → «Написать», или плитка «Личные сообщения» во вкладке «Класс»
+-• Голосовые звонки одноклассникам: «Позвонить» в карточке или 📞 в переписке; входящий звонок приходит уведомлением
+-• Для звонков по мобильному интернету нужен TURN на сервере (см. README)
++Версия 10.9
++• Новый стиль «◉ Пульс» (⚙️ → Стиль): чёрный фон, уроки на линии времени, текущий урок пульсирует, огромный таймер
++• Виджет: секунды тикают вживую, полоска прогресса урока, нижняя строка сама сменяется с анимацией
++• Цвета виджета теперь совпадают с приложением
++• Анимированные фоны (снег, звёзды, дождь) рисуются в разы быстрее

@@ -1,0 +1,308 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 108
+-        versionName = "10.8"
++        versionCode = 109
++        versionName = "10.9"
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/Schedule.java b/app/src/main/java/kz/school/raspisanie8d/Schedule.java
+--- a/app/src/main/java/kz/school/raspisanie8d/Schedule.java
++++ b/app/src/main/java/kz/school/raspisanie8d/Schedule.java
+@@ -66,0 +67,4 @@
++        /** Когда начался текущий урок/перемена (для полоски прогресса); 0 — полоски нет. */
++        public long timerStart = 0;
++        /** Вторая строка, которая сменяется в виджете: «Ещё 3 урока · до 13:20». */
++        public String extra = "";
+@@ -234,0 +239,2 @@
++                n.timerStart = a;
++                n.extra = restLine(day, i);
+@@ -249,0 +256,3 @@
++                    n.timerStart = b;
++                    n.next = "Потом: " + (i + 2 < day.size() ? day.get(i + 2).subject + " · " + room(day.get(i + 2).room) : "домой 🎉");
++                    n.extra = restLine(day, i);
+@@ -267,0 +277,9 @@
++    }
++
++    /** «Ещё 3 урока · до 13:20» — сколько осталось после урока i. */
++    private static String restLine(List<Lesson> day, int i) {
++        int left = day.size() - i - 1;
++        if (left <= 0) return "Последний урок — потом домой";
++        int m10 = left % 10, m100 = left % 100;
++        String w = (m10 == 1 && m100 != 11) ? "урок" : (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) ? "урока" : "уроков";
++        return "Ещё " + left + " " + w + " · до " + day.get(day.size() - 1).end;
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java b/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
+--- a/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
++++ b/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
+@@ -56 +56,3 @@
+-        int accent = accent(ctx);
++        String style = pref(ctx, "style", "grad");
++        WPal p = new WPal(accent(ctx), style);
++        int accent = p.acc;
+@@ -58 +60 @@
+-        applyStyle(ctx, v, accent);
++        applyStyle(ctx, v, p, style);
+@@ -59,0 +62,2 @@
++        v.setTextColor(R.id.w_timer, p.num);
++        v.setTextColor(R.id.w_timer_lbl, p.mut);
+@@ -65,0 +70,2 @@
++            v.setTextColor(R.id.w_day, p.mut);
++            v.setTextColor(R.id.w_start, p.ink);
+@@ -75,0 +82,2 @@
++                    v.setTextColor(ROW_L[i], p.ink);
++                    v.setTextColor(ROW_R[i], p.num);
+@@ -87,6 +95,17 @@
+-            if (n.next.isEmpty()) {
+-                v.setViewVisibility(R.id.w_next, View.GONE);
+-            } else {
+-                v.setViewVisibility(R.id.w_next, View.VISIBLE);
+-                v.setTextViewText(R.id.w_next, n.next);
+-            }
++            v.setTextColor(R.id.w_title, p.ink);
++            v.setTextColor(R.id.w_sub, p.mut);
++            v.setTextColor(R.id.w_next, p.ink);
++            // Нижняя строка сменяется сама (ViewFlipper): «Дальше: …» ↔ оценки или сколько уроков осталось.
++            String a = n.next, b = !n.todayMarks.isEmpty() ? n.todayMarks : n.extra;
++            if (a.isEmpty()) a = b;
++            if (b.isEmpty()) b = a;
++            v.setTextViewText(R.id.w_next, a);
++            v.setTextViewText(R.id.w_marks, b);
++            v.setTextColor(R.id.w_marks, accent);
++            if (n.timerStart > 0 && n.timerEnd > n.timerStart) {
++                long pr = (now - n.timerStart) * 1000 / (n.timerEnd - n.timerStart);
++                v.setViewVisibility(R.id.w_prog, View.VISIBLE);
++                v.setProgressBar(R.id.w_prog, 1000, (int) Math.max(0, Math.min(1000, pr)), false);
++                if (android.os.Build.VERSION.SDK_INT >= 31)
++                    v.setColorStateList(R.id.w_prog, "setProgressTintList", android.content.res.ColorStateList.valueOf(p.num));
++            } else v.setViewVisibility(R.id.w_prog, View.GONE);
+@@ -103,4 +122,8 @@
+-            // Только минуты: «14 мин», «< 1 мин», «16 ч 05 мин». Обновляемся, когда меняется минута.
+-            v.setTextViewText(R.id.w_timer, formatLeft(left / 60_000));
+-            long r = left % 60_000;
+-            nextUpdate = Math.min(nextUpdate, now + (r == 0 ? 60_000 : r));
++            // Живой отсчёт с секундами (43:12, 10:16:05): тикает сам рабочий стол, приложение не будится.
++            v.setChronometer(R.id.w_timer, android.os.SystemClock.elapsedRealtime() + left, null, true);
++            v.setChronometerCountDown(R.id.w_timer, true);
++            // Во время урока раз в минуту двигаем полоску прогресса; вне уроков — только на границах.
++            if (!n.offMode) {
++                long r = left % 60_000;
++                nextUpdate = Math.min(nextUpdate, now + (r == 0 ? 60_000 : r));
++            }
+@@ -111,2 +134,4 @@
+-        // Оценки за сегодня из BilimClass
+-        if (n.todayMarks.isEmpty()) {
++        // Оценки за сегодня из BilimClass (в режиме урока они в сменяющейся строке)
++        if (!n.offMode) {
++            // уже показаны во ViewFlipper
++        } else if (n.todayMarks.isEmpty()) {
+@@ -120 +145 @@
+-        applyFx(ctx, v, accent);
++        if (!"pulse".equals(style)) applyFx(ctx, v, accent); else v.setViewVisibility(R.id.w_fx0, View.GONE);
+@@ -167,0 +193,37 @@
++    /** Цвета виджета — та же формула, что у палитры приложения (Pal.from), чтобы виджет и приложение совпадали. */
++    static final class WPal {
++        final int acc, ink, mut, num, bg, line;
++        final float h; final boolean gray;
++        WPal(int accent, String style) {
++            float[] hsl = new float[3];
++            androidx.core.graphics.ColorUtils.colorToHSL(accent, hsl);
++            h = hsl[0];
++            float s0 = hsl[1] * 100, l0 = hsl[2] * 100;
++            gray = s0 < 12;
++            float k = gray ? 0f : 1f;
++            boolean mintNear = Math.abs(((h - 165 + 540) % 360) - 180) < 40;
++            int mint = mintNear ? 0xFFFFFFFF : 0xFF5FE0C0;
++            switch (style) {
++                case "pulse":
++                    acc = gray ? 0xFFEDEDED : accent;
++                    ink = 0xFFF2F2F2; mut = c(h, 6 * k, 58); num = acc;
++                    bg = 0xF5000000; line = c(h, 8 * k, 17);
++                    break;
++                case "aura":
++                    acc = accent; ink = 0xFFF5F3F8; mut = c(h, 8 * k, 63); num = mint;
++                    bg = (0xF2 << 24) | (c(h, 14 * k, 9) & 0xFFFFFF); line = 0x30FFFFFF;
++                    break;
++                case "minimal":
++                    acc = accent; ink = 0xFFF4ECF8; mut = c(h, 22 * k, 68); num = mint;
++                    bg = gray ? 0xF20B0B0D : (0xF2 << 24) | (c(h, 20 * k, 6) & 0xFFFFFF); line = 0x40FFFFFF;
++                    break;
++                default:
++                    acc = accent; ink = 0xFFF4ECF8; mut = c(h, 22 * k, 68); num = mint;
++                    bg = (0xF0 << 24) | (c(h, 40 * k, 9) & 0xFFFFFF); line = accent;
++            }
++        }
++        static int c(float h, float s, float l) {
++            return androidx.core.graphics.ColorUtils.HSLToColor(new float[]{((h % 360) + 360) % 360, s / 100f, l / 100f});
++        }
++    }
++
+@@ -169,2 +231,2 @@
+-    static void applyStyle(Context ctx, RemoteViews v, int accent) {
+-        String st = pref(ctx, "style", "grad");
++    static void applyStyle(Context ctx, RemoteViews v, WPal p, String st) {
++        int accent = p.acc;
+@@ -193 +255 @@
+-                v.setInt(R.id.w_bg, "setColorFilter", 0xF20B0B0D);
++                v.setInt(R.id.w_bg, "setColorFilter", p.bg);
+@@ -196 +258 @@
+-                v.setInt(R.id.w_stroke, "setColorFilter", 0x40FFFFFF);
++                v.setInt(R.id.w_stroke, "setColorFilter", p.line);
+@@ -199,3 +261,20 @@
+-            default: // градиент — как было
+-                v.setImageViewResource(R.id.w_bg, R.drawable.widget_fill);
+-                v.setInt(R.id.w_bg, "setColorFilter", 0);
++            case "pulse": // «Пульс»: чёрная плитка, тонкая рамка, без свечения
++                v.setImageViewResource(R.id.w_bg, R.drawable.widget_fill_24);
++                v.setInt(R.id.w_bg, "setColorFilter", p.bg);
++                v.setImageViewResource(R.id.w_stroke, R.drawable.widget_stroke);
++                v.setViewVisibility(R.id.w_stroke, View.VISIBLE);
++                v.setInt(R.id.w_stroke, "setColorFilter", p.line);
++                v.setViewVisibility(R.id.w_glow, View.GONE);
++                break;
++            case "aura":
++                v.setImageViewResource(R.id.w_bg, R.drawable.widget_fill_24);
++                v.setInt(R.id.w_bg, "setColorFilter", p.bg);
++                v.setImageViewResource(R.id.w_stroke, R.drawable.widget_stroke);
++                v.setViewVisibility(R.id.w_stroke, View.VISIBLE);
++                v.setInt(R.id.w_stroke, "setColorFilter", p.line);
++                v.setViewVisibility(R.id.w_glow, View.VISIBLE);
++                v.setInt(R.id.w_glow, "setColorFilter", accent);
++                break;
++            default: // градиент: подложка в тон цвета темы (раньше была всегда фиолетовой)
++                v.setImageViewResource(R.id.w_bg, R.drawable.widget_fill_24);
++                v.setInt(R.id.w_bg, "setColorFilter", p.bg);
+diff -rN -U0 a/app/src/main/res/anim/w_in.xml b/app/src/main/res/anim/w_in.xml
+--- a/app/src/main/res/anim/w_in.xml
++++ b/app/src/main/res/anim/w_in.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Строка виджета въезжает снизу и проявляется -->
++<set xmlns:android="http://schemas.android.com/apk/res/android"
++    android:duration="420"
++    android:interpolator="@android:anim/decelerate_interpolator">
++    <translate android:fromYDelta="70%" android:toYDelta="0" />
++    <alpha android:fromAlpha="0" android:toAlpha="1" />
++</set>
+diff -rN -U0 a/app/src/main/res/anim/w_out.xml b/app/src/main/res/anim/w_out.xml
+--- a/app/src/main/res/anim/w_out.xml
++++ b/app/src/main/res/anim/w_out.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Строка виджета уезжает вверх и гаснет -->
++<set xmlns:android="http://schemas.android.com/apk/res/android"
++    android:duration="320"
++    android:interpolator="@android:anim/accelerate_interpolator">
++    <translate android:fromYDelta="0" android:toYDelta="-70%" />
++    <alpha android:fromAlpha="1" android:toAlpha="0" />
++</set>
+diff -rN -U0 a/app/src/main/res/drawable/widget_fill_24.xml b/app/src/main/res/drawable/widget_fill_24.xml
+--- a/app/src/main/res/drawable/widget_fill_24.xml
++++ b/app/src/main/res/drawable/widget_fill_24.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Сплошная подложка с тем же скруглением, что у рамки; цвет задаёт код под оформление приложения -->
++<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
++    <corners android:radius="24dp" />
++    <solid android:color="#FFFFFFFF" />
++</shape>
+diff -rN -U0 a/app/src/main/res/drawable/widget_prog.xml b/app/src/main/res/drawable/widget_prog.xml
+--- a/app/src/main/res/drawable/widget_prog.xml
++++ b/app/src/main/res/drawable/widget_prog.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Полоска «сколько прошло от урока»: дорожка + заполнение (красится в цвет темы) -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:id="@android:id/background">
++        <shape><corners android:radius="2dp" /><solid android:color="#26FFFFFF" /></shape>
++    </item>
++    <item android:id="@android:id/progress">
++        <clip><shape><corners android:radius="2dp" /><solid android:color="#FFFFFFFF" /></shape></clip>
++    </item>
++</layer-list>
+diff -rN -U0 a/app/src/main/res/layout/widget.xml b/app/src/main/res/layout/widget.xml
+--- a/app/src/main/res/layout/widget.xml
++++ b/app/src/main/res/layout/widget.xml
+@@ -84 +84 @@
+-        <TextView
++        <Chronometer
+@@ -87,0 +88,2 @@
++            android:countDown="true"
++            android:fontFeatureSettings="tnum"
+@@ -89 +90,0 @@
+-            android:text="43 мин"
+@@ -105,2 +106,4 @@
+-    <TextView
+-        android:id="@+id/w_next"
++    <!-- Полоска прогресса урока -->
++    <ProgressBar
++        android:id="@+id/w_prog"
++        style="?android:attr/progressBarStyleHorizontal"
+@@ -108,7 +111,6 @@
+-        android:layout_height="wrap_content"
+-        android:layout_marginTop="2dp"
+-        android:maxLines="1"
+-        android:ellipsize="end"
+-        android:text="Дальше: Русская литература · каб. 401"
+-        android:textColor="#F4ECF8"
+-        android:textSize="13sp" />
++        android:layout_height="3dp"
++        android:layout_marginTop="6dp"
++        android:layout_marginBottom="4dp"
++        android:max="1000"
++        android:progress="400"
++        android:progressDrawable="@drawable/widget_prog" />
+@@ -116,2 +118,3 @@
+-    <TextView
+-        android:id="@+id/w_marks"
++    <!-- Две строки по очереди: «Дальше: …» и оценки / сколько уроков осталось. Анимацию крутит сам рабочий стол. -->
++    <ViewFlipper
++        android:id="@+id/w_flip"
+@@ -120,8 +123,26 @@
+-        android:layout_marginTop="2dp"
+-        android:ellipsize="end"
+-        android:maxLines="1"
+-        android:text="Сегодня: Алг 7 · Физ 8"
+-        android:textColor="#F0559F"
+-        android:textSize="12sp"
+-        android:textStyle="bold"
+-        android:visibility="gone" />
++        android:autoStart="true"
++        android:flipInterval="4500"
++        android:inAnimation="@anim/w_in"
++        android:outAnimation="@anim/w_out">
++
++        <TextView
++            android:id="@+id/w_next"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:maxLines="1"
++            android:ellipsize="end"
++            android:text="Дальше: Русская литература · каб. 401"
++            android:textColor="#F4ECF8"
++            android:textSize="13sp" />
++
++        <TextView
++            android:id="@+id/w_marks"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:ellipsize="end"
++            android:maxLines="1"
++            android:text="Ещё 3 урока · до 13:20"
++            android:textColor="#F0559F"
++            android:textSize="13sp"
++            android:textStyle="bold" />
++    </ViewFlipper>
+diff -rN -U0 a/app/src/main/res/layout/widget_off.xml b/app/src/main/res/layout/widget_off.xml
+--- a/app/src/main/res/layout/widget_off.xml
++++ b/app/src/main/res/layout/widget_off.xml
+@@ -97 +97 @@
+-                <TextView
++                <Chronometer
+@@ -100,0 +101,2 @@
++                    android:countDown="true"
++                    android:fontFeatureSettings="tnum"
+@@ -102 +103,0 @@
+-                    android:text="20 ч 35 мин"
+@@ -104 +105 @@
+-                    android:textSize="18sp"
++                    android:textSize="22sp"
