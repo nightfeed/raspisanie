@@ -1,0 +1,14 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,4 @@
+-        versionCode = 107
+-        versionName = "10.7"
++        versionCode = 108
++        versionName = "10.8"
++        // Только ARM — это все настоящие телефоны. x86 нужен лишь эмуляторам, а весил ~50 МБ.
++        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+@@ -17,0 +20,3 @@
++
++    // Нативные библиотеки (ИИ и звонки) лежат в APK сжатыми: файл почти в 2 раза меньше.
++    packaging { jniLibs { useLegacyPackaging = true } }
