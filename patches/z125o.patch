@@ -1,0 +1,19 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt
+@@ -44,0 +45 @@
++                if (i == 6 && fri == -2 && ov == null) break
+@@ -73 +74 @@
+-    /** Пятница: индекс последнего (по времени) урока BilimClass, если их там 7+, иначе -1. */
++    /** Пятница: индекс последнего (по времени) урока BilimClass, если их там 7+; -2 — уроки есть, но меньше 7 (седьмого нет); -1 — данных нет. */
+@@ -84 +85 @@
+-        return if (n >= 7) best else -1
++        return if (n >= 7) best else if (n > 0) -2 else -1
+diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,2 +1,2 @@
+-Версия 10.9.15
+-• Пятница: если в BilimClass 7 уроков, седьмой урок берётся оттуда (последний по времени). Остальные дни как были
++Версия 10.9.16
++• Пятница: если в BilimClass на эту пятницу меньше 7 уроков — седьмого урока нет. Если 7 — седьмой берётся из BilimClass. Остальные дни как были
