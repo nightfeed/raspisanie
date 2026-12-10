@@ -1,0 +1,217 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 113
+-        versionName = "10.9.4"
++        versionCode = 114
++        versionName = "10.9.5"
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java b/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
+--- a/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
++++ b/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
+@@ -122,12 +122,15 @@
+-            // Живой отсчёт с секундами (43:12, 10:16:05): тикает сам рабочий стол, приложение не будится.
+-            // Рабочий стол Xiaomi считает таймер по часам, которые стоят, пока телефон спит (uptime), —
+-            // с обычными часами Android он показывал +38 часов. Подстраиваемся и сверяемся раз в минуту.
+-            boolean mi = miuiHome(ctx);
+-            long clock = mi ? android.os.SystemClock.uptimeMillis() : android.os.SystemClock.elapsedRealtime();
+-            v.setChronometer(R.id.w_timer, clock + left, null, true);
+-            v.setChronometerCountDown(R.id.w_timer, true);
+-            // Во время урока раз в минуту двигаем полоску прогресса; вне уроков — только на границах.
+-            if (!n.offMode || mi) {
+-                long r = left % 60_000;
+-                nextUpdate = Math.min(nextUpdate, now + (r == 0 ? 60_000 : r));
+-            }
++            // Живой отсчёт с секундами (43:12, 10:16:05). Минуты пишем сами и обновляем каждую минуту,
++            // секунды — лента «59…00» во ViewFlipper, рабочий стол листает её раз в секунду сам.
++            // Системный Chronometer не годится: рабочий стол Xiaomi считал его не от тех часов (+30…40 часов).
++            long exact = n.timerEnd - System.currentTimeMillis();
++            if (exact < 0) exact = 0;
++            long sec = exact / 1000;
++            long hh = sec / 3600, mm = sec / 60 % 60, ss = sec % 60;
++            String head = hh > 0 ? hh + ":" + String.format(Locale.ROOT, "%02d", mm) + ":" : mm + ":";
++            v.setTextViewText(R.id.w_timer, head);
++            v.setDisplayedChild(R.id.w_sec, (int) (59 - ss));
++            int[] sids = secIds(ctx);
++            for (int id : sids) v.setTextColor(id, p.num);
++            // следующая сверка — когда секунды перескочат с 00 на 59 (минута сменилась)
++            long r = exact % 60_000;
++            nextUpdate = Math.min(nextUpdate, System.currentTimeMillis() + (r < 300 ? r + 60_000 : r) + 700); // scheduleNext вычитает 500 — сработает через ~0.2 с после смены минуты
+@@ -157,0 +161,11 @@
++    }
++
++    private static int[] sSec;
++
++    /** id шестидесяти надписей секунд (w_s0 = «59» … w_s59 = «00»). */
++    static int[] secIds(Context ctx) {
++        if (sSec != null) return sSec;
++        int[] a = new int[60];
++        for (int i = 0; i < 60; i++) a[i] = ctx.getResources().getIdentifier("w_s" + i, "id", ctx.getPackageName());
++        sSec = a;
++        return a;
+diff -rN -U0 a/app/src/main/res/layout/widget.xml b/app/src/main/res/layout/widget.xml
+--- a/app/src/main/res/layout/widget.xml
++++ b/app/src/main/res/layout/widget.xml
+@@ -84 +84 @@
+-        <Chronometer
++        <TextView
+@@ -88 +87,0 @@
+-            android:countDown="true"
+@@ -90,0 +90,2 @@
++            android:includeFontPadding="false"
++            android:text="36:"
+@@ -93,0 +95,70 @@
++        <!-- Секунды: 60 надписей «59…00», рабочий стол сам переключает их раз в секунду.
++             Системный таймер (Chronometer) на рабочем столе Xiaomi показывал часы не того времени. -->
++        <ViewFlipper
++            android:id="@+id/w_sec"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:autoStart="true"
++            android:flipInterval="1000"
++            android:measureAllChildren="true">
++            <TextView android:id="@+id/w_s0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="59" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="58" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="57" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="56" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="55" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="54" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s6" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="53" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s7" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="52" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s8" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="51" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s9" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="50" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s10" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="49" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s11" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="48" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s12" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="47" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s13" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="46" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s14" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="45" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s15" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="44" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s16" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="43" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s17" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="42" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s18" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="41" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s19" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="40" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s20" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="39" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s21" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="38" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s22" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="37" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s23" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="36" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s24" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="35" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s25" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="34" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s26" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="33" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s27" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="32" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s28" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="31" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s29" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="30" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s30" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="29" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s31" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="28" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s32" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="27" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s33" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="26" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s34" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="25" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s35" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="24" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s36" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="23" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s37" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="22" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s38" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="21" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s39" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="20" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s40" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="19" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s41" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="18" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s42" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="17" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s43" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="16" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s44" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="15" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s45" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="14" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s46" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="13" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s47" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="12" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s48" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="11" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s49" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="10" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s50" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="09" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s51" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="08" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s52" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="07" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s53" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="06" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s54" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="05" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s55" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="04" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s56" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="03" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s57" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="02" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s58" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="01" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++            <TextView android:id="@+id/w_s59" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="00" android:textColor="#5FE0C0" android:textSize="30sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++        </ViewFlipper>
++
+diff -rN -U0 a/app/src/main/res/layout/widget_off.xml b/app/src/main/res/layout/widget_off.xml
+--- a/app/src/main/res/layout/widget_off.xml
++++ b/app/src/main/res/layout/widget_off.xml
+@@ -97 +97 @@
+-                <Chronometer
++                <TextView
+@@ -101 +100,0 @@
+-                    android:countDown="true"
+@@ -103,0 +103,2 @@
++                    android:includeFontPadding="false"
++                    android:text="36:"
+@@ -106,0 +108,70 @@
++                <!-- Секунды: 60 надписей «59…00», рабочий стол сам переключает их раз в секунду.
++                     Системный таймер (Chronometer) на рабочем столе Xiaomi показывал часы не того времени. -->
++                <ViewFlipper
++                    android:id="@+id/w_sec"
++                    android:layout_width="wrap_content"
++                    android:layout_height="wrap_content"
++                    android:autoStart="true"
++                    android:flipInterval="1000"
++                    android:measureAllChildren="true">
++                    <TextView android:id="@+id/w_s0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="59" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="58" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="57" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="56" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="55" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="54" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s6" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="53" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s7" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="52" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s8" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="51" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s9" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="50" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s10" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="49" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s11" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="48" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s12" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="47" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s13" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="46" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s14" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="45" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s15" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="44" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s16" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="43" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s17" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="42" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s18" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="41" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s19" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="40" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s20" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="39" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s21" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="38" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s22" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="37" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s23" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="36" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s24" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="35" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s25" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="34" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s26" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="33" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s27" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="32" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s28" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="31" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s29" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="30" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s30" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="29" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s31" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="28" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s32" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="27" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s33" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="26" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s34" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="25" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s35" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="24" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s36" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="23" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s37" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="22" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s38" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="21" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s39" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="20" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s40" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="19" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s41" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="18" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s42" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="17" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s43" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="16" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s44" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="15" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s45" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="14" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s46" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="13" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s47" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="12" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s48" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="11" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s49" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="10" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s50" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="09" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s51" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="08" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s52" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="07" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s53" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="06" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s54" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="05" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s55" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="04" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s56" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="03" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s57" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="02" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s58" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="01" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                    <TextView android:id="@+id/w_s59" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="00" android:textColor="#5FE0C0" android:textSize="22sp" android:textStyle="bold" android:fontFeatureSettings="tnum" android:includeFontPadding="false" />
++                </ViewFlipper>
++
