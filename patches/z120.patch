@@ -1,0 +1,82 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 119
+-        versionName = "10.9.10"
++        versionCode = 120
++        versionName = "10.9.11"
+diff -rN -U0 a/app/src/main/assets/bilim_sync.js b/app/src/main/assets/bilim_sync.js
+--- a/app/src/main/assets/bilim_sync.js
++++ b/app/src/main/assets/bilim_sync.js
+@@ -174,0 +175,14 @@
++  var nativeHttp = false, hid = 0, hcb = {};
++  window.__bcHttp = function (id, code, body) { var f = hcb[id]; delete hcb[id]; if (f) f(code, body); };
++  /** запрос через приложение (без браузера) — так проверка Cloudflare на сайте не мешает */
++  function nget(url, host) {
++    return new Promise(function (ok, no) {
++      var id = ++hid;
++      hcb[id] = function (code, body) {
++        if (code === 401 || code === 403) return no(new Error("login"));
++        if (code < 200 || code >= 300) return no(new Error("http " + code));
++        try { ok(JSON.parse(body)); } catch (e) { no(new Error("bad json")); }
++      };
++      try { S.http(id, url, JSON.stringify(H[host] || {})); } catch (e) { delete hcb[id]; no(e); }
++    });
++  }
+@@ -175,0 +190,4 @@
++    if (nativeHttp) return nget(url, host).catch(function (e) {
++      if (e && e.message === "login" && !again) return new Promise(function (ok) { setTimeout(ok, 4000); }).then(function () { return get(url, host, true); });
++      throw e;
++    });
+@@ -279 +297 @@
+-    if (directTried || running || finished || !oFetch) return;
++    if (directTried || running || finished) return;
+@@ -280,0 +299,3 @@
++    // браузер на странице проверки никуда не пускает — запросы делает само приложение
++    if (S && S.http) nativeHttp = true;
++    else if (!oFetch) return fail("direct: нет сети");
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java b/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
+--- a/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
++++ b/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
+@@ -112,0 +113,2 @@
++    private static final java.util.concurrent.ExecutorService HTTP = java.util.concurrent.Executors.newFixedThreadPool(4);
++
+@@ -184,0 +187,37 @@
++            }
++
++            /**
++             * Запрос к API BilimClass из самого приложения (в обход браузера): когда сайт закрыт проверкой
++             * Cloudflare, браузер с этой страницы никуда не пускает («Failed to fetch»). Только хосты BilimClass.
++             */
++            @JavascriptInterface
++            public void http(final int rid, final String url, final String headers) {
++                if (url == null || !(url.startsWith("https://api.bilimclass.kz/") || url.startsWith("https://journal-service.bilimclass.kz/"))) return;
++                HTTP.execute(() -> {
++                    int code = 0;
++                    String body = "";
++                    try {
++                        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
++                        c.setConnectTimeout(15000);
++                        c.setReadTimeout(25000);
++                        org.json.JSONObject h = new org.json.JSONObject(headers == null || headers.isEmpty() ? "{}" : headers);
++                        java.util.Iterator<String> it = h.keys();
++                        while (it.hasNext()) { String k = it.next(); c.setRequestProperty(k, h.optString(k)); }
++                        c.setRequestProperty("Origin", "https://www.bilimclass.kz");
++                        c.setRequestProperty("Referer", "https://www.bilimclass.kz/");
++                        code = c.getResponseCode();
++                        InputStream in = code < 400 ? c.getInputStream() : c.getErrorStream();
++                        if (in != null) {
++                            ByteArrayOutputStream o = new ByteArrayOutputStream();
++                            byte[] buf = new byte[16384];
++                            int k;
++                            while ((k = in.read(buf)) > 0) o.write(buf, 0, k);
++                            in.close();
++                            body = o.toString(StandardCharsets.UTF_8.name());
++                        }
++                        c.disconnect();
++                    } catch (Exception ignored) {
++                    }
++                    final String js = "window.__bcHttp&&window.__bcHttp(" + rid + "," + code + "," + org.json.JSONObject.quote(body) + ")";
++                    main.post(() -> { if (!over[0]) web.evaluateJavascript(js, null); });
++                });

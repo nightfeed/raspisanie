@@ -1,0 +1,8 @@
+diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,2 +1,2 @@
+-Версия 10.9.10
+-• BilimClass: если сайт закрыт проверкой Cloudflare («Один момент…»), оценки берутся напрямую из API BilimClass — обновление больше не застревает
++Версия 10.9.11
++• BilimClass: когда сайт закрыт проверкой Cloudflare, оценки скачивает само приложение напрямую с сервера BilimClass (браузер на странице проверки никуда не пускал)
