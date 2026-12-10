@@ -1,0 +1,38 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 116
+-        versionName = "10.9.7"
++        versionCode = 117
++        versionName = "10.9.8"
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java b/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
+--- a/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
++++ b/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
+@@ -119,2 +119,2 @@
+-                // время звонка уже есть в строке выше — тут только «до звонка» / «до урока»
+-                v.setTextViewText(R.id.w_timer_lbl, n.timerLabel);
++                v.setTextViewText(R.id.w_timer_lbl, n.timerLabel + " · "
++                        + new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(n.timerEnd)));
+@@ -122,15 +122,6 @@
+-            // Живой отсчёт с секундами (43:12, 10:16:05). Минуты пишем сами и обновляем каждую минуту,
+-            // секунды — лента «59…00» во ViewFlipper, рабочий стол листает её раз в секунду сам.
+-            // Системный Chronometer не годится: рабочий стол Xiaomi считал его не от тех часов (+30…40 часов).
+-            long exact = n.timerEnd - System.currentTimeMillis();
+-            if (exact < 0) exact = 0;
+-            long sec = exact / 1000;
+-            long hh = sec / 3600, mm = sec / 60 % 60, ss = sec % 60;
+-            String head = hh > 0 ? hh + ":" + String.format(Locale.ROOT, "%02d", mm) + ":" : mm + ":";
+-            v.setTextViewText(R.id.w_timer, head);
+-            v.setDisplayedChild(R.id.w_sec, (int) (59 - ss));
+-            int[] sids = secIds(ctx);
+-            for (int id : sids) v.setTextColor(id, p.num);
+-            // следующая сверка — когда секунды перескочат с 00 на 59 (минута сменилась)
+-            long r = exact % 60_000;
+-            nextUpdate = Math.min(nextUpdate, System.currentTimeMillis() + (r < 300 ? r + 60_000 : r) + 700); // scheduleNext вычитает 500 — сработает через ~0.2 с после смены минуты
++            // Только минуты: «14 мин», «< 1 мин», «16 ч 05 мин». Секунды на рабочем столе Xiaomi
++            // отставали от реального времени (и системный таймер, и листание цифр), поэтому их убрали.
++            v.setViewVisibility(R.id.w_sec, View.GONE);
++            v.setTextViewText(R.id.w_timer, formatLeft(left / 60_000));
++            long r = left % 60_000;
++            nextUpdate = Math.min(nextUpdate, now + (r == 0 ? 60_000 : r));
