@@ -1,0 +1,49 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 118
+-        versionName = "10.9.9"
++        versionCode = 119
++        versionName = "10.9.10"
+diff -rN -U0 a/app/src/main/assets/bilim_sync.js b/app/src/main/assets/bilim_sync.js
+--- a/app/src/main/assets/bilim_sync.js
++++ b/app/src/main/assets/bilim_sync.js
+@@ -265,0 +266,33 @@
++  /*
++   * Прямой режим: сайт закрыт проверкой Cloudflare («Один момент…»), и в невидимом окне она не проходит,
++   * поэтому сам сайт к своему API не ходит. Но API BilimClass проверкой не закрыт — идём к нему сами
++   * с тем же ключом входа, что лежит у сайта в хранилище (его продлевает приложение).
++   */
++  var directTried = false;
++  function cookieVal(n) {
++    try {
++      var m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)"));
++      return m ? decodeURIComponent(m[1]) : "";
++    } catch (e) { return ""; }
++  }
++  function direct() {
++    if (directTried || running || finished || !oFetch) return;
++    directTried = true;
++    var tv = "";
++    try { tv = localStorage.getItem("token") || ""; } catch (e) {}
++    var m = tv.match(/[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/);
++    var tok = m ? m[0] : tv.replace(/"/g, "").replace(/^Bearer\s+/, "").trim();
++    var sid = (cookieVal("schoolId").match(/\d+/) || [""])[0];
++    if (!tok || !sid) return fail("direct: нет ключа или школы");
++    var ey = "";
++    try { ey = ((localStorage.getItem("year") || "").match(/\d{4}/) || [""])[0]; } catch (e) {}
++    if (!ey) { var d = new Date(); ey = String(d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1); }
++    var lang = "ru";
++    try { lang = ((localStorage.getItem("language") || "ru").match(/[a-z]{2}/) || ["ru"])[0]; } catch (e) {}
++    H[API] = { Accept: "application/json", Authorization: "Bearer " + tok, "X-Localization": lang, "x-school-id": sid };
++    apiParams = { schoolId: sid, eduYear: ey };
++    get("https://" + API + "/api/v4/os/system/related-children?schoolId=" + encodeURIComponent(sid), API)
++      .then(function (j) { related = j; run(); })
++      .catch(function (e) { var w = String(e && e.message || e); fail(w === "login" ? "login" : "direct: " + w); });
++  }
++
+@@ -284,0 +318,3 @@
++    // сайт застрял на проверке Cloudflare или так и не сходил к API — берём данные напрямую
++    var blocked = /момент|moment|attention|cloudflare|проверк/i.test(document.title || "");
++    if (!running && !H[API] && ((blocked && waited > 4000) || waited > 15000)) direct();
