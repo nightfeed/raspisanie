@@ -1,0 +1,48 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 123
+-        versionName = "10.9.14"
++        versionCode = 124
++        versionName = "10.9.15"
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/Schedule.java b/app/src/main/java/kz/school/raspisanie8d/Schedule.java
+--- a/app/src/main/java/kz/school/raspisanie8d/Schedule.java
++++ b/app/src/main/java/kz/school/raspisanie8d/Schedule.java
+@@ -130,0 +131,10 @@
++        // пятница: если в BilimClass 7 уроков — седьмой берём оттуда (последний по времени)
++        int fri = -1;
++        if (di == 4 && pool.size() >= 7) {
++            int bm = -1;
++            for (int j = 0; j < pool.size(); j++) {
++                int m;
++                try { m = minutes(pool.get(j).start); } catch (Exception e) { continue; }
++                if (m > bm) { bm = m; fri = j; }
++            }
++        }
+@@ -140,0 +151,10 @@
++            if (i == 6 && fri >= 0 && ov == null) {
++                Lesson x = pool.get(fri);
++                subj = canon(x.subject);
++                room = x.room != null && !x.room.trim().isEmpty() ? x.room.trim() : roomOf(subj, room);
++                Lesson l = new Lesson(TIMES[i][0], TIMES[i][1], subj, room);
++                l.mark = x.mark; l.sor = x.sor; l.soch = x.soch; l.hw = x.hw == null ? "" : x.hw;
++                pool.set(fri, null);
++                out.add(l);
++                continue;
++            }
+@@ -153,0 +174,14 @@
++    }
++
++    /** Название предмета из BilimClass → как в бумажном расписании (если такой предмет там есть). */
++    static String canon(String s) {
++        String k = subjKey(s);
++        for (String[][] d : LESSONS) for (String[] l : d) if (subjKey(l[0]).equals(k)) return l[0];
++        return s == null ? "" : s.trim();
++    }
++
++    /** Кабинет предмета по бумажному расписанию (пятница первой), иначе def. */
++    static String roomOf(String subj, String def) {
++        for (int i = LESSONS.length - 1; i >= 0; i--)
++            for (String[] l : LESSONS[i]) if (l[0].equals(subj)) return l[1];
++        return def;

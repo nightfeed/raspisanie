@@ -1,0 +1,43 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt
+@@ -40,0 +41 @@
++            val fri = friLast(di, pool)
+@@ -44,2 +45,6 @@
+-                val subj = ov?.optString("s")?.takeIf { it.isNotEmpty() } ?: row[i][0]
+-                val room = ov?.optString("r")?.takeIf { it.isNotEmpty() } ?: row[i][1]
++                val fx = if (i == 6 && fri >= 0 && ov == null) pool[fri] else null
++                val fs = fx?.let { Schedule.canon(it.optString("subject")) }
++                val subj = ov?.optString("s")?.takeIf { it.isNotEmpty() } ?: fs ?: row[i][0]
++                val room = ov?.optString("r")?.takeIf { it.isNotEmpty() }
++                    ?: fx?.optString("room")?.trim()?.takeIf { it.isNotEmpty() }
++                    ?: (if (fs != null) Schedule.roomOf(fs, row[i][1]) else row[i][1])
+@@ -48,2 +53,3 @@
+-                var src: JSONObject? = null
+-                for (j in pool.indices) {
++                var src: JSONObject? = fx
++                if (fx != null) pool[fri] = null
++                if (src == null) for (j in pool.indices) {
+@@ -64,0 +71,14 @@
++    }
++
++    /** Пятница: индекс последнего (по времени) урока BilimClass, если их там 7+, иначе -1. */
++    private fun friLast(di: Int, pool: List<JSONObject?>): Int {
++        if (di != 4) return -1
++        var n = 0; var best = -1; var bm = -1
++        for (j in pool.indices) {
++            val x = pool[j] ?: continue
++            val st = x.optString("start"); if (st.isEmpty() || x.optString("end").isEmpty()) continue
++            n++
++            val m = st.substringBefore(":").toIntOrNull()?.times(60)?.plus(st.substringAfter(":").take(2).toIntOrNull() ?: 0) ?: continue
++            if (m > bm) { bm = m; best = j }
++        }
++        return if (n >= 7) best else -1
+diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,2 +1,2 @@
+-Версия 10.9.14
+-• BilimClass: к журналу оценок приложение теперь ходит с куками сайта, как сам сайт — должно чинить «оценки не скачались: login»
++Версия 10.9.15
++• Пятница: если в BilimClass 7 уроков, седьмой урок берётся оттуда (последний по времени). Остальные дни как были
