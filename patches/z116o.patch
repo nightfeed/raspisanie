@@ -1,0 +1,18 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
+@@ -401,0 +402,2 @@
++        // пока приложение открыто, рабочий стол не листает секунды виджета — сверяем их сразу при выходе
++        ScheduleWidget.updateAll(this)
+diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,4 +1,4 @@
+-Версия 10.9.6
+-• BilimClass: приложение само продлевает вход (как сайт), перед каждым обновлением оценок — не надо входить заново каждые пару часов
+-• Таймер на виджете: секунды идут сами, время больше не врёт на Xiaomi
+-• Под уроками больше нет пустой дыры
++Версия 10.9.7
++• BilimClass: исправлена ошибка «400 Request Header Or Cookie Too Large» — убраны дубли кук, вход снова открывается
++• BilimClass: приложение само продлевает вход перед каждым обновлением оценок
++• Виджет: секунды сразу сверяются, когда выходишь из приложения

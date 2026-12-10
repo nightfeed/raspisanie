@@ -21,22 +21,36 @@ final class BcSession {
 
     private BcSession() {}
 
-    /** Вернуть сохранённые куки, которых сейчас нет, и дать им срок год. Свежие куки сайта не трогаем. */
-    static void restoreCookies(Context c) {
+    /** Аналитика и служебное Cloudflare-челленджа — для входа не нужно, а размер куки раздувает. */
+    private static boolean junk(String name) {
+        return name.startsWith("_ym") || name.startsWith("_ga") || name.startsWith("sbjs_") || name.startsWith("_zero_")
+                || name.equals("gmtx") || name.startsWith("cf_chl") || name.equals("_gid") || name.equals("_fbp");
+    }
+
+    /**
+     * Убрать дубли кук. Раньше приложение возвращало куки «только для www», а сайт ставит их на весь домен —
+     * получалось по две копии каждой, и сервер отвечал «400 Request Header Or Cookie Too Large».
+     * Копию «только для www» удаляем — остаётся та, что поставил сам сайт.
+     */
+    static void dedupe(Context c) {
         try {
-            String saved = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("cookies", "");
-            if (saved.isEmpty()) return;
             CookieManager cm = CookieManager.getInstance();
-            for (String line : saved.split("\n")) {
-                int p = line.indexOf('|');
-                if (p < 0) continue;
-                String u = line.substring(0, p), cookies = line.substring(p + 1);
-                Set<String> have = names(cm.getCookie(u));
-                for (String kv : cookies.split("; ")) {
-                    int e = kv.indexOf('=');
-                    if (e <= 0) continue;
-                    if (have.contains(kv.substring(0, e).trim())) continue;
-                    cm.setCookie(u, kv + "; Max-Age=31536000; Path=/; Secure");
+            String all = cm.getCookie(URLS[1]);
+            if (all == null) return;
+            Set<String> seen = new HashSet<>(), dup = new HashSet<>();
+            for (String kv : all.split("; ")) {
+                int e = kv.indexOf('=');
+                if (e <= 0) continue;
+                String n = kv.substring(0, e).trim();
+                if (!seen.add(n)) dup.add(n);
+            }
+            for (String n : dup) cm.setCookie(URLS[1], n + "=; Max-Age=0; Path=/");
+            // всё ещё слишком много — выкидываем аналитику (обе копии)
+            String now = cm.getCookie(URLS[1]);
+            if (now != null && now.length() > 3000) {
+                for (String n : seen) if (junk(n)) {
+                    cm.setCookie(URLS[1], n + "=; Max-Age=0; Path=/");
+                    cm.setCookie(URLS[1], n + "=; Domain=.bilimclass.kz; Max-Age=0; Path=/");
                 }
             }
             cm.flush();
@@ -44,21 +58,57 @@ final class BcSession {
         }
     }
 
-    /** Сохранить текущие куки BilimClass (если вход есть). */
+    /** Вернуть сохранённые куки входа, которых сейчас нет, — с тем же охватом (весь домен или только www), что был у сайта. */
+    static void restoreCookies(Context c) {
+        dedupe(c);
+        try {
+            String saved = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("cookies", "");
+            if (saved.isEmpty()) return;
+            CookieManager cm = CookieManager.getInstance();
+            Set<String> dom = new HashSet<>();
+            String www = null;
+            for (String line : saved.split("\n")) {
+                int p = line.indexOf('|');
+                if (p < 0) continue;
+                String u = line.substring(0, p);
+                if (u.equals("domain")) { for (String n : line.substring(p + 1).split(",")) if (!n.isEmpty()) dom.add(n); }
+                else if (u.equals(URLS[1])) www = line.substring(p + 1);
+            }
+            if (www == null) return;
+            Set<String> have = names(cm.getCookie(URLS[1]));
+            Set<String> done = new HashSet<>();
+            for (String kv : www.split("; ")) {
+                int e = kv.indexOf('=');
+                if (e <= 0) continue;
+                String n = kv.substring(0, e).trim();
+                if (junk(n) || have.contains(n) || !done.add(n)) continue;
+                cm.setCookie(URLS[1], kv + (dom.contains(n) ? "; Domain=.bilimclass.kz" : "") + "; Max-Age=31536000; Path=/; Secure");
+            }
+            cm.flush();
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Сохранить куки входа BilimClass (без аналитики) и запомнить, какие из них стоят на весь домен. */
     static void saveCookies(Context c) {
         try {
             CookieManager cm = CookieManager.getInstance();
-            StringBuilder b = new StringBuilder();
-            for (String u : URLS) {
-                String ck = cm.getCookie(u);
-                if (ck != null && !ck.isEmpty()) {
-                    if (b.length() > 0) b.append("\n");
-                    b.append(u).append("|").append(ck);
-                }
+            String ck = cm.getCookie(URLS[1]);
+            if (ck == null || ck.indexOf("r_t=") < 0) { cm.flush(); return; }
+            Set<String> apex = names(cm.getCookie(URLS[0]));
+            StringBuilder b = new StringBuilder(), d = new StringBuilder();
+            Set<String> done = new HashSet<>();
+            for (String kv : ck.split("; ")) {
+                int e = kv.indexOf('=');
+                if (e <= 0) continue;
+                String n = kv.substring(0, e).trim();
+                if (junk(n) || !done.add(n)) continue;
+                if (b.length() > 0) b.append("; ");
+                b.append(kv);
+                if (apex.contains(n)) { if (d.length() > 0) d.append(","); d.append(n); }
             }
-            // не затираем сохранённый вход пустым набором (например, после выхода сайта на страницу входа)
-            if (b.length() > 0 && b.indexOf("r_t=") >= 0)
-                c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("cookies", b.toString()).apply();
+            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putString("cookies", URLS[1] + "|" + b + "\ndomain|" + d).apply();
             cm.flush();
         } catch (Exception ignored) {
         }

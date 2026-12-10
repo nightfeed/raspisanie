@@ -117,8 +117,9 @@ final class BcRefresh {
                 else if (dec.contains(access)) nv = dec.replace(access, na);
                 if (nv == null) continue;
                 String enc = val.equals(dec) ? nv : java.net.URLEncoder.encode(nv, "UTF-8");
-                cm.setCookie(u, name + "=" + enc + "; Max-Age=31536000; Path=/; Secure");
-                cm.setCookie(u, name + "=" + enc + "; Domain=.bilimclass.kz; Max-Age=31536000; Path=/; Secure");
+                // одна копия, с тем же охватом, что у сайта: есть на основном домене — значит, кука на весь домен
+                boolean dom = u.equals(hosts[1]) || cookie(cm.getCookie(hosts[1]), name) != null;
+                cm.setCookie(hosts[0], name + "=" + enc + (dom ? "; Domain=.bilimclass.kz" : "") + "; Max-Age=31536000; Path=/; Secure");
             }
         }
         cm.flush();
