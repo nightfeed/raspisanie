@@ -1,0 +1,37 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 122
+-        versionName = "10.9.13"
++        versionCode = 123
++        versionName = "10.9.14"
+diff -rN -U0 a/app/src/main/assets/bilim_sync.js b/app/src/main/assets/bilim_sync.js
+--- a/app/src/main/assets/bilim_sync.js
++++ b/app/src/main/assets/bilim_sync.js
+@@ -190 +190 @@
+-      if (e && e.message === "login" && !again) return new Promise(function (ok) { setTimeout(ok, 4000); }).then(function () { return get(url, host, true); });
++      if (e && e.message === "login" && !again && host !== JOURNAL) return new Promise(function (ok) { setTimeout(ok, 4000); }).then(function () { return get(url, host, true); });
+@@ -193 +193,5 @@
+-    return oFetch.call(window, url, { headers: H[host], credentials: "omit", __bcs: 1 }).then(function (r) {
++    // журнал оценок узнаёт ученика ещё и по кукам сайта — к нему идём с куками (если браузер не пустит — без них)
++    var cred = host === JOURNAL && !again ? "include" : "omit";
++    var req = oFetch.call(window, url, { headers: H[host], credentials: cred, __bcs: 1 });
++    if (cred === "include") req = req.catch(function () { return oFetch.call(window, url, { headers: H[host], credentials: "omit", __bcs: 1 }); });
++    return req.then(function (r) {
+@@ -196 +200,2 @@
+-        if (!again) return new Promise(function (ok) { setTimeout(ok, 4000); }).then(function () { return get(url, host, true); });
++        // журнал: без ожидания — перебором вариантов заголовков занимается jget
++        if (!again && host !== JOURNAL) return new Promise(function (ok) { setTimeout(ok, 4000); }).then(function () { return get(url, host, true); });
+@@ -242 +247 @@
+-      return get(u, JOURNAL, true).catch(function (e) {
++      return get(u, JOURNAL, false).catch(function (e) {
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java b/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
+--- a/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
++++ b/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
+@@ -217,0 +218,5 @@
++                        // журналу оценок нужны ещё и куки сайта (браузер сайта шлёт их сам)
++                        if (url.startsWith("https://journal-service.")) {
++                            String ck = CookieManager.getInstance().getCookie(url);
++                            if (ck != null && !ck.isEmpty()) c.setRequestProperty("Cookie", ck);
++                        }
