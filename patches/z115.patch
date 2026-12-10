@@ -1,0 +1,44 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 114
+-        versionName = "10.9.5"
++        versionCode = 115
++        versionName = "10.9.6"
+diff -rN -U0 a/app/src/main/assets/bilim_session.js b/app/src/main/assets/bilim_session.js
+--- a/app/src/main/assets/bilim_session.js
++++ b/app/src/main/assets/bilim_session.js
+@@ -21,0 +22 @@
++      // force — приложение само продлило вход: новый ключ важнее того, что сейчас лежит в хранилище
+@@ -23 +24 @@
+-        try { if (localStorage.getItem(k) == null) localStorage.setItem(k, o.ls[k]); } catch (e) {}
++        try { if (o.force || localStorage.getItem(k) == null) localStorage.setItem(k, o.ls[k]); } catch (e) {}
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java b/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
+--- a/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
++++ b/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
+@@ -95,8 +95,16 @@
+-        try {
+-            start(ctx, host, cb);
+-        } catch (Throwable t) {
+-            // не получилось даже создать невидимое окно (бывает в фоне) — не оставляем флаг «идёт» навсегда
+-            sRunning = false;
+-            sAbort = null;
+-            if (cb != null) cb.done("fail");
+-        }
++        // Сначала продлеваем вход (сеть — не на главном потоке), потом открываем сайт уже с новым ключом.
++        Context app = ctx.getApplicationContext();
++        Handler main = new Handler(Looper.getMainLooper());
++        new Thread(() -> {
++            BcRefresh.maybe(app);
++            main.post(() -> {
++                try {
++                    start(ctx, host, cb);
++                } catch (Throwable t) {
++                    // не получилось даже создать невидимое окно (бывает в фоне) — не оставляем флаг «идёт» навсегда
++                    sRunning = false;
++                    sAbort = null;
++                    if (cb != null) cb.done("fail");
++                }
++            });
++        }, "bc-refresh").start();
