@@ -1,0 +1,57 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -126,0 +127,24 @@
++        private fun hc(hh: Float, s: Float, l: Float): Color =
++            Color(androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(((hh % 360) + 360) % 360, s / 100f, l / 100f)))
++
++        /** «Пульс»: чистый чёрный (OLED), без стекла и свечений — всё держится на линиях и шрифте. */
++        private fun pulse(h: Float, k: Float, sat: Float, l0: Float, gray: Boolean, acc: Int): Pal {
++            val ac = if (gray) Color(0xFFEDEDED) else Color(acc)
++            return Pal(
++                bg = Color.Black, bg2 = hc(h, 30 * k, 10f), card = hc(h, 10 * k, 7f), card2 = hc(h, 10 * k, 10.5f),
++                tonal = hc(h, 30 * k, 11f), line = hc(h, 8 * k, 16f), ink = Color(0xFFF2F2F2), mut = hc(h, 6 * k, 56f),
++                pink = ac, pink2 = if (gray) Color(0xFF8A8A8A) else hc(h + 35, sat, 58f),
++                mint = ac, on = if (gray || l0 > 62) Color(0xFF111111) else Color.White,
++                style = "pulse",
++            )
++        }
++
++        /** «Аура»: почти чёрный фон, мягкие слои вместо рамок, акцент — светом, а не заливкой. */
++        private fun aura(h: Float, k: Float, sat: Float, l0: Float, gray: Boolean, mintNear: Boolean, acc: Int): Pal = Pal(
++            bg = if (gray) Color(0xFF07070A) else hc(h, 22 * k, 4f), bg2 = hc(h, 40 * k, 14f), card = hc(h, 14 * k, 9f), card2 = hc(h, 14 * k, 12.5f),
++            tonal = hc(h, 38 * k, 15f), line = hc(h, 12 * k, 18f), ink = Color(0xFFF5F3F8), mut = hc(h, 8 * k, 63f),
++            pink = Color(acc), pink2 = if (gray) Color(0xFF8A8A8A) else hc(h + 35, sat, 58f),
++            mint = if (mintNear) Color.White else Color(0xFF5FE0C0), on = if (l0 > 62) Color(0xFF14121A) else Color.White,
++            style = "aura",
++        )
++
+@@ -143,16 +167,3 @@
+-            // «Пульс»: чистый чёрный (OLED), без стекла и свечений — всё держится на линиях и шрифте
+-            if (style == "pulse") return Pal(
+-                bg = Color.Black, bg2 = hsl(h, 30 * k, 10f), card = hsl(h, 10 * k, 7f), card2 = hsl(h, 10 * k, 10.5f),
+-                tonal = hsl(h, 30 * k, 11f), line = hsl(h, 8 * k, 16f), ink = Color(0xFFF2F2F2), mut = hsl(h, 6 * k, 56f),
+-                pink = if (gray) Color(0xFFEDEDED) else Color(acc), pink2 = if (gray) Color(0xFF8A8A8A) else hsl(h + 35, sat, 58f),
+-                mint = if (gray) Color(0xFFEDEDED) else Color(acc), on = if (gray || l0 > 62) Color(0xFF111111) else Color.White,
+-                style = style,
+-            )
+-            // «Аура»: почти чёрный фон, мягкие слои вместо рамок, акцент — светом, а не заливкой
+-            if (style == "aura") return Pal(
+-                bg = if (gray) Color(0xFF07070A) else hsl(h, 22 * k, 4f), bg2 = hsl(h, 40 * k, 14f), card = hsl(h, 14 * k, 9f), card2 = hsl(h, 14 * k, 12.5f),
+-                tonal = hsl(h, 38 * k, 15f), line = hsl(h, 12 * k, 18f), ink = Color(0xFFF5F3F8), mut = hsl(h, 8 * k, 63f),
+-                pink = Color(acc), pink2 = if (gray) Color(0xFF8A8A8A) else hsl(h + 35, sat, 58f),
+-                mint = if (mintNear) Color.White else Color(0xFF5FE0C0), on = if (l0 > 62) Color(0xFF14121A) else Color.White,
+-                style = style,
+-            )
++            // «Пульс» и «Аура» собираются в отдельных функциях: один огромный from() Android 17 отказывался запускать (VerifyError)
++            if (style == "pulse") return pulse(h, k, sat, l0, gray, acc)
++            if (style == "aura") return aura(h, k, sat, l0, gray, mintNear, acc)
+diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1 +1,2 @@
+-Версия 10.9.2
++Версия 10.9.3
++• Исправлен вылет при запуске на Android 17 (ошибка проверки кода оформления)
+@@ -4 +4,0 @@
+-• Исправлен вылет при запуске из 10.9
