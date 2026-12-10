@@ -1,0 +1,35 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 120
+-        versionName = "10.9.11"
++        versionCode = 121
++        versionName = "10.9.12"
+diff -rN -U0 a/app/src/main/assets/bilim_sync.js b/app/src/main/assets/bilim_sync.js
+--- a/app/src/main/assets/bilim_sync.js
++++ b/app/src/main/assets/bilim_sync.js
+@@ -229,0 +230 @@
++    var jSrc = H[JOURNAL] ? "site" : storedJournal ? "stored" : "api", jErr = "";
+@@ -271 +272 @@
+-            }).catch(function () { noMarks[wi] = true; return "j"; });
++            }).catch(function (e) { if (!jErr) jErr = String(e && e.message || e).slice(0, 60); noMarks[wi] = true; return "j"; });
+@@ -279 +280 @@
+-        if (S) S.result(JSON.stringify({ ok: true, marksOk: marksOk, full: full, fetchedAt: Date.now(), student: info.studentFirstName || "",
++        if (S) S.result(JSON.stringify({ ok: true, marksOk: marksOk, jErr: jErr, jSrc: jSrc, direct: nativeHttp, full: full, fetchedAt: Date.now(), student: info.studentFirstName || "",
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java b/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
+--- a/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
++++ b/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
+@@ -156 +156,11 @@
+-                BcSession.noteError(app, "");
++                // обновилось, но журнал оценок не скачался — тоже записываем причину, чтобы её было видно
++                String note = "";
++                try {
++                    org.json.JSONObject o = new org.json.JSONObject(json);
++                    String je = o.optString("jErr", "");
++                    if (!je.isEmpty() || !o.optBoolean("marksOk", true))
++                        note = "оценки не скачались: " + (je.isEmpty() ? "пусто" : je) + " · заголовки: " + o.optString("jSrc", "?")
++                                + (o.optBoolean("direct") ? " · напрямую" : " · через сайт");
++                } catch (Exception ignored) {
++                }
++                BcSession.noteError(app, note);

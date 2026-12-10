@@ -1,0 +1,14 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+@@ -197 +197 @@
+-        if (data.connected && data.status != "ok" && lastErr.isNotEmpty())
++        if (data.connected && lastErr.isNotEmpty() && (data.status != "ok" || lastErr.contains("оценки")))
+diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,2 +1,2 @@
+-Версия 10.9.11
+-• BilimClass: когда сайт закрыт проверкой Cloudflare, оценки скачивает само приложение напрямую с сервера BilimClass (браузер на странице проверки никуда не пускал)
++Версия 10.9.12
++• BilimClass: если расписание обновилось, а оценки нет — в настройках пишется почему
