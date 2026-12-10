@@ -1,0 +1,56 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 112
+-        versionName = "10.9.3"
++        versionCode = 113
++        versionName = "10.9.4"
+diff -rN -U0 a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -23,0 +24,8 @@
++    <!-- Узнать, какой рабочий стол стоит (у рабочего стола Xiaomi свои часы для таймера виджета) -->
++    <queries>
++        <intent>
++            <action android:name="android.intent.action.MAIN" />
++            <category android:name="android.intent.category.HOME" />
++        </intent>
++    </queries>
++
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java b/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
+--- a/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
++++ b/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
+@@ -119,2 +119,2 @@
+-                v.setTextViewText(R.id.w_timer_lbl, n.timerLabel + " · "
+-                        + new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(n.timerEnd)));
++                // время звонка уже есть в строке выше — тут только «до звонка» / «до урока»
++                v.setTextViewText(R.id.w_timer_lbl, n.timerLabel);
+@@ -123 +123,5 @@
+-            v.setChronometer(R.id.w_timer, android.os.SystemClock.elapsedRealtime() + left, null, true);
++            // Рабочий стол Xiaomi считает таймер по часам, которые стоят, пока телефон спит (uptime), —
++            // с обычными часами Android он показывал +38 часов. Подстраиваемся и сверяемся раз в минуту.
++            boolean mi = miuiHome(ctx);
++            long clock = mi ? android.os.SystemClock.uptimeMillis() : android.os.SystemClock.elapsedRealtime();
++            v.setChronometer(R.id.w_timer, clock + left, null, true);
+@@ -126 +130 @@
+-            if (!n.offMode) {
++            if (!n.offMode || mi) {
+@@ -153,0 +158,17 @@
++    }
++
++    private static Boolean sMiui;
++
++    /** Стоит ли рабочий стол Xiaomi/HyperOS (у него таймер виджета идёт по uptime). */
++    static boolean miuiHome(Context ctx) {
++        if (sMiui != null) return sMiui;
++        boolean r = false;
++        try {
++            Intent h = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
++            android.content.pm.ResolveInfo ri = ctx.getPackageManager().resolveActivity(h, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
++            String pkg = ri != null && ri.activityInfo != null ? ri.activityInfo.packageName : "";
++            r = pkg.startsWith("com.miui.home") || pkg.startsWith("com.mi.android.globallauncher");
++        } catch (Throwable ignored) {
++        }
++        sMiui = r;
++        return r;

@@ -1,0 +1,43 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+@@ -17,0 +18,3 @@
++import androidx.compose.foundation.layout.wrapContentHeight
++import androidx.compose.ui.draw.clipToBounds
++import androidx.compose.ui.layout.onSizeChanged
+@@ -208,0 +212,14 @@
++            // высота листалки = высота дня, который сейчас на экране (раньше бралась по самому длинному
++            // соседнему дню, и под короткими днями оставалась пустая дыра); при листании плавно меняется
++            val hs = remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
++            val dens = androidx.compose.ui.platform.LocalDensity.current
++            val hNow by remember {
++                androidx.compose.runtime.derivedStateOf {
++                    val cur = pager.currentPage; val off = pager.currentPageOffsetFraction
++                    val a = hs[cur]
++                    if (a == null) null else {
++                        val b = hs[if (off > 0) cur + 1 else cur - 1] ?: a
++                        a + ((b - a) * kotlin.math.abs(off)).toInt()
++                    }
++                }
++            }
+@@ -211 +228,2 @@
+-                pager, Modifier.fillMaxWidth(), pageSpacing = 16.dp, verticalAlignment = Alignment.Top, beyondViewportPageCount = 1,
++                pager, Modifier.fillMaxWidth().then(hNow?.let { with(dens) { Modifier.height(it.toDp()) } } ?: Modifier)
++                    .then(Modifier.clipToBounds()), pageSpacing = 16.dp, verticalAlignment = Alignment.Top, beyondViewportPageCount = 1,
+@@ -215 +233 @@
+-                Column(Modifier.fillMaxWidth().graphicsLayer {
++                Column(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).onSizeChanged { hs[page] = it.height }.graphicsLayer {
+diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,5 +1,5 @@
+-Версия 10.9.3
+-• Исправлен вылет при запуске на Android 17 (ошибка проверки кода оформления)
+-• BilimClass: вход сохраняется — фоновое обновление больше не теряет его после перезапуска телефона или приложения
+-• Окно входа BilimClass снова само загружает оценки и пишет «Готово»
+-• Если приложение всё же вылетит, при следующем запуске покажется текст ошибки и кнопка «Сбросить оформление»
++Версия 10.9.4
++• Таймер на виджете больше не врёт на телефонах Xiaomi (показывал +38 часов)
++• Подпись у таймера короче — время звонка и так написано строкой выше
++• Под уроками больше нет пустой дыры: высота подстраивается под день на экране
++• Из 10.9.3: исправлен вылет на Android 17, вход в BilimClass сохраняется
