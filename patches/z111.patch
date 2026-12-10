@@ -1,0 +1,95 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 110
+-        versionName = "10.9.1"
++        versionCode = 111
++        versionName = "10.9.2"
+diff -rN -U0 a/app/src/main/assets/bilim_session.js b/app/src/main/assets/bilim_session.js
+--- a/app/src/main/assets/bilim_session.js
++++ b/app/src/main/assets/bilim_session.js
+@@ -9,2 +9,3 @@
+-  if (window.__bcs) return;
+-  window.__bcs = 1;
++  // свой флаг: раньше тут был тот же __bcs, что у скрипта синхронизации, и синхронизация в окне входа не запускалась
++  if (window.__bcsess) return;
++  window.__bcsess = 1;
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/BilimActivity.java b/app/src/main/java/kz/school/raspisanie8d/BilimActivity.java
+--- a/app/src/main/java/kz/school/raspisanie8d/BilimActivity.java
++++ b/app/src/main/java/kz/school/raspisanie8d/BilimActivity.java
+@@ -178,12 +178 @@
+-        web.addJavascriptInterface(new Object() {
+-            @JavascriptInterface
+-            public String load() {
+-                return getSharedPreferences(SESS_PREFS, MODE_PRIVATE).getString("store", "");
+-            }
+-
+-            @JavascriptInterface
+-            public void save(String json) {
+-                if (json != null && !json.isEmpty())
+-                    getSharedPreferences(SESS_PREFS, MODE_PRIVATE).edit().putString("store", json).apply();
+-            }
+-        }, "BcSess");
++        BcSession.attach(web, this);
+@@ -238,20 +227 @@
+-    /** Возвращаем сохранённые куки BilimClass и продлеваем им срок, чтобы сессия не терялась
+-     *  после перезапуска приложения. Фейл-сейф: протухшие сайт просто не примет. */
+-    private void restoreCookies() {
+-        try {
+-            String saved = getSharedPreferences(SESS_PREFS, MODE_PRIVATE).getString("cookies", "");
+-            if (saved.isEmpty()) return;
+-            CookieManager cm = CookieManager.getInstance();
+-            for (String line : saved.split("\n")) {
+-                int p = line.indexOf('|');
+-                if (p < 0) continue;
+-                String u = line.substring(0, p), cookies = line.substring(p + 1);
+-                for (String kv : cookies.split("; ")) {
+-                    if (kv.isEmpty() || kv.indexOf('=') < 0) continue;
+-                    cm.setCookie(u, kv + "; Max-Age=31536000; Path=/");
+-                }
+-            }
+-            cm.flush();
+-        } catch (Exception ignored) {
+-        }
+-    }
++    private void restoreCookies() { BcSession.restoreCookies(this); }
+@@ -259,18 +229 @@
+-    /** Складываем куки BilimClass в приватные настройки (только локально). */
+-    private void saveCookies() {
+-        try {
+-            CookieManager cm = CookieManager.getInstance();
+-            StringBuilder b = new StringBuilder();
+-            String[] urls = {"https://bilimclass.kz", "https://www.bilimclass.kz"};
+-            for (String u : urls) {
+-                String c = cm.getCookie(u);
+-                if (c != null && !c.isEmpty()) {
+-                    if (b.length() > 0) b.append("\n");
+-                    b.append(u).append("|").append(c);
+-                }
+-            }
+-            if (b.length() > 0)
+-                getSharedPreferences(SESS_PREFS, MODE_PRIVATE).edit().putString("cookies", b.toString()).apply();
+-        } catch (Exception ignored) {
+-        }
+-    }
++    private void saveCookies() { BcSession.saveCookies(this); }
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java b/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
+--- a/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
++++ b/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
+@@ -129,0 +130 @@
++            if ("ok".equals(result[0])) BcSession.saveCookies(app);
+@@ -185,0 +187,5 @@
++        // Вход: возвращаем куки и хранилище сайта, сохранённые прошлым входом (раньше это делало только окно входа,
++        // поэтому после перезапуска телефона/приложения фоновое обновление видело «вход истёк»).
++        BcSession.restoreCookies(app);
++        BcSession.attach(web, app);
++        String sess = script(app, "bilim_session.js");
+@@ -187 +193 @@
+-        boolean early = install(web, js);
++        boolean early = install(web, sess) && install(web, js);
+@@ -191 +197 @@
+-                if (!early) v.evaluateJavascript(js, null);
++                if (!early) { v.evaluateJavascript(sess, null); v.evaluateJavascript(js, null); }
+@@ -195,0 +202 @@
++                v.evaluateJavascript(sess, null);
