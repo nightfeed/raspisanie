@@ -1,0 +1,19 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+@@ -193,0 +194,5 @@
++        // причина последней ошибки (мелко) — чтобы по скрину было понятно, что сломалось
++        val errCtx = androidx.compose.ui.platform.LocalContext.current
++        val lastErr = remember(data.status, syncSt) { errCtx.getSharedPreferences("bilim_sess", android.content.Context.MODE_PRIVATE).getString("lastErr", "") ?: "" }
++        if (data.connected && data.status != "ok" && lastErr.isNotEmpty())
++            Text("Причина: $lastErr", color = pal.mut.copy(alpha = .7f), fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 4.dp))
+diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,3 +1,3 @@
+-Версия 10.9.8
+-• Таймер на виджете снова как раньше — минуты и время звонка (секунды на Xiaomi отставали)
+-• BilimClass: убраны дубли кук (ошибка 400), приложение само продлевает вход
++Версия 10.9.9
++• BilimClass: если обновление не удалось, в настройках мелко пишется причина — скинь скрин, станет понятно, что чинить
++• BilimClass: если куки снова раздулись (ошибка 400), приложение само пересобирает их начисто

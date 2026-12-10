@@ -45,6 +45,9 @@ final class BcSession {
                 if (!seen.add(n)) dup.add(n);
             }
             for (String n : dup) cm.setCookie(URLS[1], n + "=; Max-Age=0; Path=/");
+            // дубли остались (обе копии на весь домен) или куки всё равно огромные — пересобираем начисто
+            String after = cm.getCookie(URLS[1]);
+            if (after != null && (after.length() > 3500 || hasDup(after))) { rebuild(c); return; }
             // всё ещё слишком много — выкидываем аналитику (обе копии)
             String now = cm.getCookie(URLS[1]);
             if (now != null && now.length() > 3000) {
@@ -112,6 +115,57 @@ final class BcSession {
             cm.flush();
         } catch (Exception ignored) {
         }
+    }
+
+    private static boolean hasDup(String cookie) {
+        Set<String> s = new HashSet<>();
+        for (String kv : cookie.split("; ")) {
+            int e = kv.indexOf('=');
+            if (e > 0 && !s.add(kv.substring(0, e).trim())) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Пересобрать куки BilimClass начисто: удалить все копии (только www, только основной домен, весь домен)
+     * и поставить обратно по одной — самое свежее значение, без аналитики.
+     */
+    static void rebuild(Context c) {
+        try {
+            CookieManager cm = CookieManager.getInstance();
+            String all = cm.getCookie(URLS[1]);
+            if (all == null) return;
+            Set<String> apex = names(cm.getCookie(URLS[0]));
+            java.util.LinkedHashMap<String, String> last = new java.util.LinkedHashMap<>();
+            for (String kv : all.split("; ")) {
+                int e = kv.indexOf('=');
+                if (e <= 0) continue;
+                last.put(kv.substring(0, e).trim(), kv.substring(e + 1)); // более новая копия идёт позже
+            }
+            for (String n : last.keySet()) {
+                for (int i = 0; i < 3; i++) { // у каждой копии может быть своё место — чистим с запасом
+                    cm.setCookie(URLS[1], n + "=; Max-Age=0; Path=/");
+                    cm.setCookie(URLS[0], n + "=; Max-Age=0; Path=/");
+                    cm.setCookie(URLS[1], n + "=; Domain=.bilimclass.kz; Max-Age=0; Path=/");
+                    cm.setCookie(URLS[1], n + "=; Domain=bilimclass.kz; Max-Age=0; Path=/");
+                }
+            }
+            for (java.util.Map.Entry<String, String> en : last.entrySet()) {
+                String n = en.getKey();
+                if (junk(n)) continue;
+                cm.setCookie(URLS[1], n + "=" + en.getValue() + (apex.contains(n) ? "; Domain=.bilimclass.kz" : "") + "; Max-Age=31536000; Path=/; Secure");
+            }
+            cm.flush();
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Последняя причина неудачного обновления — показывается мелко в настройках, чтобы было что прислать. */
+    static void noteError(Context c, String why) {
+        String ref = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("refLog", "");
+        String v = why == null || why.isEmpty() ? "" :
+                new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date()) + " · " + why + (ref.isEmpty() ? "" : " · продление: " + ref);
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("lastErr", v).apply();
     }
 
     private static Set<String> names(String cookie) {

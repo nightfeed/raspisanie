@@ -1,0 +1,32 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 117
+-        versionName = "10.9.8"
++        versionCode = 118
++        versionName = "10.9.9"
+diff -rN -U0 a/app/src/main/assets/bilim_sync.js b/app/src/main/assets/bilim_sync.js
+--- a/app/src/main/assets/bilim_sync.js
++++ b/app/src/main/assets/bilim_sync.js
+@@ -269 +269,8 @@
+-    if (S) why === "login" ? S.needLogin() : S.fail(why);
++    // для разбора: что было на странице в момент ошибки (без ключей и личных данных)
++    var diag = "";
++    try {
++      diag = " | " + String(document.title || "").slice(0, 60) + " | " + location.host + location.pathname
++        + " | api:" + (H[API] ? 1 : 0) + " rel:" + (related ? 1 : 0) + " par:" + (apiParams ? 1 : 0)
++        + " 401:" + authBad + " ok:" + (authOk ? 1 : 0) + " ck:" + document.cookie.length;
++    } catch (e) {}
++    if (S) why === "login" ? S.needLogin() : S.fail(String(why).slice(0, 120) + diag);
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java b/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
+--- a/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
++++ b/app/src/main/java/kz/school/raspisanie8d/SyncRunner.java
+@@ -153,0 +154 @@
++                BcSession.noteError(app, "");
+@@ -187,0 +189,3 @@
++                BcSession.noteError(app, why);
++                // сервер отказал из-за размера кук — пересобираем их начисто, следующее обновление пройдёт
++                if (why != null && (why.contains("Too Large") || why.contains("400 Bad"))) BcSession.rebuild(app);
+@@ -221,0 +226 @@
++            if (!"ok".equals(result[0])) BcSession.noteError(app, "native-timeout");
