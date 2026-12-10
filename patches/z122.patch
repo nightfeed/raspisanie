@@ -1,0 +1,59 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 121
+-        versionName = "10.9.12"
++        versionCode = 122
++        versionName = "10.9.13"
+diff -rN -U0 a/app/src/main/assets/bilim_sync.js b/app/src/main/assets/bilim_sync.js
+--- a/app/src/main/assets/bilim_sync.js
++++ b/app/src/main/assets/bilim_sync.js
+@@ -47,3 +47,2 @@
+-      var keep = {};
+-      for (var k in headers) if (!/^authorization$/i.test(k)) keep[k] = headers[k];
+-      try { S.saveJournal(JSON.stringify(keep)); } catch (e) {}
++      // у журнала оценок свой ключ — сохраняем заголовки целиком (только в приватном хранилище приложения)
++      try { S.saveJournal(JSON.stringify(headers)); } catch (e) {}
+@@ -230,4 +229,21 @@
+-    var jSrc = H[JOURNAL] ? "site" : storedJournal ? "stored" : "api", jErr = "";
+-    var jh = H[JOURNAL] || (storedJournal ? Object.assign({}, storedJournal, { Authorization: auth }) : null)
+-      || Object.assign({}, H[API]);
+-    if (jh) H[JOURNAL] = jh;
++    // Варианты заголовков для журнала оценок, по очереди: живые с сайта → сохранённые целиком (со своим ключом)
++    // → сохранённые с основным ключом → как у основного API. Если журнал не пустил — пробуем следующий.
++    var jc = [], jn = [];
++    function addJ(h, n) { if (h) { jc.push(h); jn.push(n); } }
++    addJ(H[JOURNAL], "site");
++    if (storedJournal && (storedJournal.Authorization || storedJournal.authorization)) addJ(storedJournal, "stored");
++    if (storedJournal) addJ(Object.assign({}, storedJournal, { Authorization: auth }), "stored+api");
++    addJ(Object.assign({}, H[API]), "api");
++    var jci = 0, jErr = "";
++    var jh = jc[0];
++    H[JOURNAL] = jh;
++    function jget(u) {
++      var used = H[JOURNAL];
++      return get(u, JOURNAL, true).catch(function (e) {
++        if (e && e.message === "login") {
++          if (H[JOURNAL] === used && jci < jc.length - 1) { jci++; H[JOURNAL] = jc[jci]; }
++          if (H[JOURNAL] !== used) return jget(u);
++        }
++        throw e;
++      });
++    }
+@@ -268 +284 @@
+-            return get(u, JOURNAL).then(function (j) {
++            return jget(u).then(function (j) {
+@@ -272 +288,5 @@
+-            }).catch(function (e) { if (!jErr) jErr = String(e && e.message || e).slice(0, 60); noMarks[wi] = true; return "j"; });
++            }).catch(function (e) {
++              // для разбора: какие заголовки (только названия, без значений) пробовали
++              if (!jErr) { var hk = ""; try { hk = Object.keys(H[JOURNAL] || {}).join(","); } catch (x) {} jErr = String(e && e.message || e).slice(0, 60) + " [" + hk + "]"; }
++              noMarks[wi] = true; return "j";
++            });
+@@ -280 +300 @@
+-        if (S) S.result(JSON.stringify({ ok: true, marksOk: marksOk, jErr: jErr, jSrc: jSrc, direct: nativeHttp, full: full, fetchedAt: Date.now(), student: info.studentFirstName || "",
++        if (S) S.result(JSON.stringify({ ok: true, marksOk: marksOk, jErr: marksOk ? "" : jErr, jSrc: jn[jci] || "?", direct: nativeHttp, full: full, fetchedAt: Date.now(), student: info.studentFirstName || "",
+@@ -339 +359 @@
+-    if (!running && H[API] && related && apiParams && (journalHits > 0 || waited > (storedJournal ? 6000 : 9000))) run();
++    if (!running && H[API] && related && apiParams && (journalHits > 0 || waited > 14000)) run();
