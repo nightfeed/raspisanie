@@ -1,0 +1,8 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 130
+-        versionName = "10.9.21"
++        versionCode = 131
++        versionName = "10.9.22"
