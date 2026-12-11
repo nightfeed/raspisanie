@@ -1,0 +1,19 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 133
+-        versionName = "10.9.24"
++        versionCode = 134
++        versionName = "11.0.0"
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/SyncStore.java b/app/src/main/java/kz/school/raspisanie8d/SyncStore.java
+--- a/app/src/main/java/kz/school/raspisanie8d/SyncStore.java
++++ b/app/src/main/java/kz/school/raspisanie8d/SyncStore.java
+@@ -84,0 +85,5 @@
++            // появились новые оценки — уведомление (первый раз только запоминаем, что уже есть)
++            try {
++                GradeAlerts.check(c, od, merged);
++            } catch (Exception ignored) {
++            }
+@@ -138,0 +144 @@
++        GradeAlerts.reset(c);

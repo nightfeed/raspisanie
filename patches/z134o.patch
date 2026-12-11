@@ -1,0 +1,52 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
+@@ -81,0 +82 @@
++        compose?.postDelayed({ askGradeNotify() }, 2500)
+@@ -83 +84 @@
+-        if (intent?.getStringExtra("open") in listOf("dm", "call", "calling")) {
++        if (intent?.getStringExtra("open") in listOf("dm", "call", "calling", "grades")) {
+@@ -117,0 +119 @@
++            "grades" -> NativeHost.show(1)
+@@ -192,0 +195,18 @@
++    }
++
++    /** Уведомления о новых оценках: вкл/выкл в настройках; при включении — разрешение на уведомления (Android 13+). */
++    fun gradeNotify(on: Boolean) {
++        GradeAlerts.setOn(this, on)
++        if (on && Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
++            requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 77)
++        } else if (on && !ChatJob.permitted(this)) openNotifSettings()
++    }
++
++    /** BilimClass подключён, а уведомлений нет — один раз спросить разрешение, чтобы оценки приходили. */
++    private fun askGradeNotify() {
++        if (Build.VERSION.SDK_INT < 33 || !SyncStore.connected(this) || !GradeAlerts.on(this) || Calls.busy) return
++        if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) return
++        val p = GradeAlerts.prefs(this)
++        if (p.getBoolean("asked", false)) return
++        p.edit().putBoolean("asked", true).apply()
++        requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 77)
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+@@ -232,0 +233,10 @@
++            Text("Уведомлять о новых оценках, СОР и СОЧ", color = pal.mut, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
++            val gOn = remember(tick) { GradeAlerts.on(ctx) }
++            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++                SmallBtn(pal, "🔔 Вкл", on = gOn) { NativeHost.act?.gradeNotify(true); tick++; NativeHost.haptic() }
++                SmallBtn(pal, "Выкл", on = !gOn) { NativeHost.act?.gradeNotify(false); tick++; NativeHost.haptic() }
++                SmallBtn(pal, "🧪 Тест") {
++                    NativeHost.haptic()
++                    if (!GradeAlerts.test(ctx)) { NativeHost.act?.gradeNotify(true); tick++; NativeHost.toast("Разреши уведомления и нажми «Тест» ещё раз") }
++                }
++            }
+diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,2 +1,3 @@
+-Версия 10.9.24
+-• Нижняя панель вернулась прежняя: «жидкая» капсула с подписями и снегом сверху
++Версия 11.0.0
++• Уведомления о новых оценках: когда в журнале BilimClass появляется оценка, СОР или СОЧ, приходит уведомление с предметом и оценкой
++• Включить или выключить: Настройки → BilimClass → «Уведомлять о новых оценках». Кнопка «🧪 Тест» покажет, как выглядит уведомление
