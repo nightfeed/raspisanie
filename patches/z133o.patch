@@ -1,0 +1,250 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -495,5 +495 @@
+-/**
+- * Нижняя панель как в приложении Claude: только значки, без плашки. Под выбранным — серая капсула.
+- * Зажал и ведёшь пальцем — за пальцем едет полупрозрачная капсула, над пальцем всплывает белая подпись раздела,
+- * отпустил — переходишь туда.
+- */
++/** Нижняя панель: «жидкая» капсула перетекает к выбранному разделу (передний край быстрее заднего), иконка подпрыгивает, подпись всплывает. */
+@@ -502,5 +498,4 @@
+-    val n = NAV.size
+-    val idx = NAV.indexOfFirst { it.t == cur }.coerceAtLeast(0)
+-    val sel = remember { androidx.compose.animation.core.Animatable(idx.toFloat()) }
+-    LaunchedEffect(idx) { sel.animateTo(idx.toFloat(), spring(dampingRatio = .78f, stiffness = 520f)) }
+-    // палец на панели: где он (в долях слота), null — не держат
++    val idx = NAV.indexOfFirst { it.t == cur }.coerceAtLeast(0).toFloat()
++    val left = remember { androidx.compose.animation.core.Animatable(idx) }
++    val right = remember { androidx.compose.animation.core.Animatable(idx) }
++    // палец на панели: drag — где сейчас капля (в долях вкладки), null — не держат
+@@ -508,2 +503 @@
+-    val ghost = remember { androidx.compose.animation.core.Animatable(idx.toFloat()) }
+-    val show = remember { androidx.compose.animation.core.Animatable(0f) }
++    val press = remember { androidx.compose.animation.core.Animatable(0f) }
+@@ -510,0 +505,8 @@
++    LaunchedEffect(idx) {
++        if (drag != null) return@LaunchedEffect
++        val fwd = idx > left.value
++        val fast = spring<Float>(dampingRatio = .7f, stiffness = 900f); val slow = spring<Float>(dampingRatio = .75f, stiffness = 260f)
++        launch { left.animateTo(idx, if (fwd) slow else fast) }
++        launch { right.animateTo(idx, if (fwd) fast else slow) }
++    }
++    // капля едет за пальцем: передний край — быстро, задний — догоняет (тянется, как жидкость)
+@@ -513 +515,4 @@
+-            if (d != null) launch { ghost.animateTo(d, spring(dampingRatio = .85f, stiffness = 900f)) }
++            if (d == null) return@collect
++            val fwd = d > (left.value + right.value) / 2
++            launch { left.animateTo(d, spring(dampingRatio = .8f, stiffness = if (fwd) 500f else 1600f)) }
++            launch { right.animateTo(d, spring(dampingRatio = .8f, stiffness = if (fwd) 1600f else 500f)) }
+@@ -516,2 +521,4 @@
+-    val pillC = pal.ink.copy(alpha = .13f)
+-    val ghostC = pal.ink.copy(alpha = .08f)
++    val glass = pal.style == "glass" || pal.style == "minimal"
++    val aura = pal.style == "aura"
++    val pulse = pal.style == "pulse"
++    val navShape = RoundedCornerShape(if (aura) 32.dp else if (pulse) 22.dp else 24.dp)
+@@ -519,18 +526,26 @@
+-        modifier.fillMaxWidth().drawBehind {
+-            // мягкое затемнение снизу, чтобы список уходил под значки
+-            drawRect(Brush.verticalGradient(listOf(Color.Transparent, pal.bg.copy(alpha = .96f), pal.bg), startY = 0f, endY = 30.dp.toPx()))
+-        }.padding(start = 14.dp, end = 14.dp, top = 30.dp, bottom = 8.dp),
+-    ) {
+-        Box(
+-            Modifier.fillMaxWidth().height(56.dp)
+-                .pointerInput(Unit) {
+-                    fun slotOf(x: Float) = (x / (size.width / n.toFloat()) - .5f).coerceIn(0f, n - 1f)
+-                    awaitEachGesture {
+-                        val down = awaitFirstDown(requireUnconsumed = false)
+-                        val startX = down.position.x
+-                        var moved = false
+-                        var lastSlot = kotlin.math.round(slotOf(startX)).toInt()
+-                        // зажал — появляется подпись над пальцем
+-                        val hold = scope.launch {
+-                            delay(160)
+-                            if (!moved) { scope.launch { ghost.snapTo(slotOf(startX)) }; drag = slotOf(startX); show.animateTo(1f, spring(dampingRatio = .6f, stiffness = 600f)) }
++        modifier.padding(start = if (aura) 18.dp else 12.dp, end = if (aura) 18.dp else 12.dp, bottom = 12.dp).fillMaxWidth().height(if (aura) 62.dp else 64.dp)
++            .graphicsLayer { val k = 1f + .03f * press.value; scaleX = k; scaleY = k }
++            .snowCap(if (aura) 32.dp else if (pulse) 22.dp else 24.dp, 11.dp)
++            .clip(navShape)
++            .then(if (pulse) Modifier.background(pal.card).border(1.dp, pal.line, navShape)
++                  else if (aura) Modifier.background(Brush.verticalGradient(listOf(pal.card2, pal.card))).border(1.dp, auraEdge(pal), navShape)
++                  else Modifier.background(pal.card2).border(1.dp, pal.line, navShape)).padding(6.dp)
++            .pointerInput(Unit) {
++                val n = NAV.size
++                fun slotOf(x: Float) = (x / (size.width / n.toFloat()) - .5f).coerceIn(0f, n - 1f)
++                awaitEachGesture {
++                    val down = awaitFirstDown(requireUnconsumed = false)
++                    val startX = down.position.x
++                    var moved = false
++                    var lastSlot = slotOf(startX).let { kotlin.math.round(it).toInt() }
++                    // зажал — капля «надувается» и становится стеклянной
++                    val holdJob = scope.launch { delay(140); if (!moved) { drag = slotOf(startX); press.animateTo(1f, spring(dampingRatio = .55f, stiffness = 500f)) } }
++                    var up = down
++                    while (true) {
++                        val ev = awaitPointerEvent()
++                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
++                        up = ch
++                        if (!ch.pressed) break
++                        if (!moved && kotlin.math.abs(ch.position.x - startX) > viewConfiguration.touchSlop) {
++                            moved = true; holdJob.cancel()
++                            scope.launch { press.animateTo(1f, spring(dampingRatio = .55f, stiffness = 500f)) }
+@@ -538,17 +553,6 @@
+-                        var up = down
+-                        while (true) {
+-                            val ev = awaitPointerEvent()
+-                            val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+-                            up = ch
+-                            if (!ch.pressed) break
+-                            if (!moved && kotlin.math.abs(ch.position.x - startX) > viewConfiguration.touchSlop) {
+-                                moved = true; hold.cancel()
+-                                scope.launch { ghost.snapTo(slotOf(startX)); show.animateTo(1f, spring(dampingRatio = .6f, stiffness = 600f)) }
+-                            }
+-                            if (moved) {
+-                                val sl = slotOf(ch.position.x)
+-                                drag = sl
+-                                val r = kotlin.math.round(sl).toInt()
+-                                if (r != lastSlot) { lastSlot = r; NativeHost.haptic() }
+-                                ch.consume()
+-                            }
++                        if (moved) {
++                            val sl = slotOf(ch.position.x)
++                            drag = sl
++                            val r = kotlin.math.round(sl).toInt()
++                            if (r != lastSlot) { lastSlot = r; NativeHost.haptic() }
++                            ch.consume()
+@@ -556,23 +559,0 @@
+-                        hold.cancel()
+-                        val target = kotlin.math.round(slotOf(up.position.x)).toInt().coerceIn(0, n - 1)
+-                        drag = null
+-                        scope.launch { show.animateTo(0f, tween(140)) }
+-                        val t = NAV[target].t
+-                        if (t != NativeHost.tab.intValue) { NativeHost.haptic(); NativeHost.show(t) }
+-                    }
+-                }
+-                .drawBehind {
+-                    val w = size.width / n
+-                    // капсула как у Claude: по центру значка, ~64×42 dp, не прижимается к краю
+-                    val pw = minOf(w * .92f, 64.dp.toPx()); val ph = 42.dp.toPx()
+-                    val cr = androidx.compose.ui.geometry.CornerRadius(ph / 2)
+-                    // капсула выбранного раздела
+-                    val sx = (sel.value + .5f) * w
+-                    drawRoundRect(pillC, topLeft = Offset(sx - pw / 2, (size.height - ph) / 2),
+-                        size = androidx.compose.ui.geometry.Size(pw, ph), cornerRadius = cr)
+-                    // капсула под пальцем
+-                    val g = show.value
+-                    if (g > 0f) {
+-                        val gx = (ghost.value + .5f) * w
+-                        drawRoundRect(ghostC.copy(alpha = ghostC.alpha * g), topLeft = Offset(gx - pw / 2, (size.height - ph) / 2),
+-                            size = androidx.compose.ui.geometry.Size(pw, ph), cornerRadius = cr)
+@@ -580,12 +561,8 @@
+-                },
+-        ) {
+-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+-                NAV.forEachIndexed { i, item ->
+-                    val on = item.t == cur
+-                    val tint by androidx.compose.animation.animateColorAsState(if (on) pal.ink else pal.mut.copy(alpha = .75f), tween(160), label = "tint")
+-                    Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
+-                        Icon(item.icon, item.label, tint = tint, modifier = Modifier.size(24.dp).graphicsLayer {
+-                            // значок под пальцем чуть приподнимается
+-                            val near = (1f - kotlin.math.abs(ghost.value - i)).coerceIn(0f, 1f) * show.value
+-                            val s = 1f + .12f * near; scaleX = s; scaleY = s
+-                        })
++                    holdJob.cancel()
++                    val target = kotlin.math.round(slotOf(up.position.x)).toInt().coerceIn(0, n - 1)
++                    val t = NAV[target].t
++                    val tf = target.toFloat()
++                    scope.launch { press.animateTo(0f, spring(dampingRatio = .6f, stiffness = 400f)) }
++                    scope.launch {
++                        launch { left.animateTo(tf, spring(dampingRatio = .62f, stiffness = 520f)) }
++                        launch { right.animateTo(tf, spring(dampingRatio = .62f, stiffness = 380f)) }
+@@ -592,0 +570,2 @@
++                    drag = null
++                    if (t != NativeHost.tab.intValue) { NativeHost.haptic(); NativeHost.show(t) }
+@@ -595,18 +574,60 @@
+-            // белая подпись над пальцем
+-            val g = show.value
+-            if (g > 0.01f) {
+-                val shownIdx = kotlin.math.round(ghost.value).toInt().coerceIn(0, n - 1)
+-                androidx.compose.ui.layout.Layout(
+-                    content = {
+-                        Box(Modifier.clip(RoundedCornerShape(50)).background(Color.White).padding(horizontal = 14.dp, vertical = 7.dp)) {
+-                            Text(NAV[shownIdx].label, color = Color(0xFF1A1A1A), fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+-                        }
+-                    },
+-                    modifier = Modifier.fillMaxWidth().height(0.dp).graphicsLayer { alpha = g; val k = .7f + .3f * g; scaleX = k; scaleY = k },
+-                ) { ms, cs ->
+-                    val p = ms[0].measure(androidx.compose.ui.unit.Constraints())
+-                    layout(cs.maxWidth, 0) {
+-                        val w = cs.maxWidth.toFloat() / n
+-                        val cx = ((ghost.value + .5f) * w).toInt()
+-                        p.place((cx - p.width / 2).coerceIn(0, cs.maxWidth - p.width), -p.height - 10.dp.roundToPx())
+-                    }
++            .drawBehind {
++                val w = size.width / NAV.size
++                val l = minOf(left.value, right.value) * w; val r = (maxOf(left.value, right.value) + 1) * w
++                val stretch = (r - l) / w - 1f
++                val p = press.value
++                // держат — капля чуть шире и выше, превращается в «линзу» из стекла
++                val inset = (2.dp.toPx() + stretch * 3.dp.toPx() - p * 2.dp.toPx()).coerceAtLeast(0f)
++                val grow = p * 4.dp.toPx()
++                val tl = Offset(l + 2.dp.toPx() - grow, inset); val sz = androidx.compose.ui.geometry.Size(r - l - 4.dp.toPx() + grow * 2, size.height - inset * 2)
++                val cr = androidx.compose.ui.geometry.CornerRadius((if (aura) 26.dp else 18.dp).toPx() + p * 4.dp.toPx())
++                val a = 1f - .55f * p
++                if (pulse) {
++                    // «Пульс»: вместо капсулы — тонкая черта снизу, тянется между вкладками, как жидкость
++                    val bw = 18.dp.toPx() + stretch * w * .8f + grow * 2
++                    val cx = (l + r) / 2
++                    drawRoundRect(pal.pink.copy(alpha = .07f + .08f * p), topLeft = tl, size = sz, cornerRadius = cr)
++                    drawRoundRect(pal.pink, topLeft = Offset(cx - bw / 2, size.height - 4.dp.toPx()), size = androidx.compose.ui.geometry.Size(bw, 3.dp.toPx()),
++                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
++                } else if (aura) {
++                    // «Аура»: капля — мягкое свечение акцента с тонкой кромкой, без плотной заливки
++                    drawRoundRect(Brush.verticalGradient(listOf(pal.pink.copy(alpha = .30f * a + .1f), pal.pink.copy(alpha = .12f * a + .05f)), startY = tl.y, endY = tl.y + sz.height),
++                        topLeft = tl, size = sz, cornerRadius = cr)
++                    drawRoundRect(pal.pink.copy(alpha = .45f * a + .2f * p), topLeft = tl, size = sz, cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
++                } else drawRoundRect(
++                    Brush.horizontalGradient(listOf(pal.pink.copy(alpha = a), pal.pink2.copy(alpha = .9f * a)), startX = l, endX = r),
++                    topLeft = tl, size = sz, cornerRadius = cr,
++                )
++                if (p > 0f) {
++                    // блик сверху и светлая кромка — как у стекла
++                    drawRoundRect(
++                        Brush.verticalGradient(listOf(Color.White.copy(alpha = .30f * p), Color.White.copy(alpha = .04f * p)), startY = tl.y, endY = tl.y + sz.height),
++                        topLeft = tl, size = sz, cornerRadius = cr,
++                    )
++                    drawRoundRect(
++                        Color.White.copy(alpha = (if (glass) .55f else .45f) * p), topLeft = tl, size = sz, cornerRadius = cr,
++                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()),
++                    )
++                }
++            },
++    ) {
++        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
++            NAV.forEachIndexed { i, item ->
++                val on = item.t == cur
++                val liftS = animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = .6f, stiffness = 420f), label = "lift")
++                val jump = remember { androidx.compose.animation.core.Animatable(0f) }
++                LaunchedEffect(on) { if (on && !Perf.lite) { jump.snapTo(0f); jump.animateTo(1f, spring(dampingRatio = .3f, stiffness = 260f)) } else jump.snapTo(1f) }
++                Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
++                    val tint by androidx.compose.animation.animateColorAsState(if (on) (if (pulse) pal.pink else if (aura) pal.ink else pal.on) else pal.mut, tween(160), label = "tint")
++                    Icon(item.icon, item.label, tint = tint, modifier = Modifier.size(23.dp).graphicsLayer {
++                        // под «линзой» значок увеличивается, как под стеклом
++                        val p = press.value
++                        val c = (left.value + right.value) / 2f
++                        val near = (1f - kotlin.math.abs(c - i)).coerceIn(0f, 1f) * p
++                        translationY = -8.dp.toPx() * liftS.value * (1f - p)
++                        val wob = if (on) (1f - jump.value) else 0f
++                        rotationZ = wob * 28f
++                        val s = (1f + .25f * wob) * (1f + .32f * near); scaleX = s; scaleY = s
++                    })
++                    Text(item.label, color = if (aura || pulse) pal.ink else pal.on, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1,
++                        modifier = Modifier.graphicsLayer { val lift = liftS.value * (1f - press.value); compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha; alpha = lift.coerceIn(0f, 1f); translationY = 13.dp.toPx() + (1f - lift) * 8.dp.toPx(); val s = .7f + .3f * lift; scaleX = s; scaleY = s })
+diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,2 +1,2 @@
+-Версия 10.9.23
+-• Нижняя панель: капсула теперь ровно по центру значка и аккуратного размера (не вылезает за край), список под панелью не просвечивает
++Версия 10.9.24
++• Нижняя панель вернулась прежняя: «жидкая» капсула с подписями и снегом сверху
