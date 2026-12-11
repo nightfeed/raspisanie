@@ -1,0 +1,76 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 127
+-        versionName = "10.9.18"
++        versionCode = 128
++        versionName = "10.9.19"
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java b/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
+--- a/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
++++ b/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
+@@ -145,0 +146,4 @@
++        // зима: снежная шапка и снежинки (настройка «Зима» в приложении)
++        int sv = LessonWidget.winter(ctx) ? View.VISIBLE : View.GONE;
++        v.setViewVisibility(R.id.w_snowcap, sv);
++        v.setViewVisibility(R.id.w_flakes, sv);
+diff -rN -U0 a/app/src/main/res/layout/widget.xml b/app/src/main/res/layout/widget.xml
+--- a/app/src/main/res/layout/widget.xml
++++ b/app/src/main/res/layout/widget.xml
+@@ -46,0 +47 @@
++        android:layout_marginEnd="30dp"
+@@ -220,0 +222,28 @@
++
++    <!-- Зима: снежинки и снежная шапка поверх виджета (прячутся, если «Зима» выключена) -->
++    <ImageView
++        android:id="@+id/w_flakes"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:scaleType="fitXY"
++        android:src="@drawable/w_flakes" />
++
++    <ImageView
++        android:id="@+id/w_snowcap"
++        android:layout_width="match_parent"
++        android:layout_height="14dp"
++        android:layout_gravity="top"
++        android:layout_marginStart="2dp"
++        android:layout_marginEnd="2dp"
++        android:scaleType="fitXY"
++        android:src="@drawable/w_snowcap" />
++
++    <ImageView
++        android:id="@+id/w_masc"
++        android:layout_width="26dp"
++        android:layout_height="29dp"
++        android:layout_gravity="top|end"
++        android:layout_marginTop="10dp"
++        android:layout_marginEnd="12dp"
++        android:scaleType="fitCenter"
++        android:src="@drawable/mascot" />
+diff -rN -U0 a/app/src/main/res/layout/widget_off.xml b/app/src/main/res/layout/widget_off.xml
+--- a/app/src/main/res/layout/widget_off.xml
++++ b/app/src/main/res/layout/widget_off.xml
+@@ -42 +42 @@
+-        android:paddingTop="12dp"
++        android:paddingTop="15dp"
+@@ -483,0 +484,19 @@
++
++    <!-- Зима: снежинки и снежная шапка поверх виджета (прячутся, если «Зима» выключена) -->
++    <ImageView
++        android:id="@+id/w_flakes"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:scaleType="fitXY"
++        android:src="@drawable/w_flakes" />
++
++    <ImageView
++        android:id="@+id/w_snowcap"
++        android:layout_width="match_parent"
++        android:layout_height="14dp"
++        android:layout_gravity="top"
++        android:layout_marginStart="2dp"
++        android:layout_marginEnd="2dp"
++        android:scaleType="fitXY"
++        android:src="@drawable/w_snowcap" />
++
