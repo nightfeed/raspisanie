@@ -1,0 +1,24 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -521 +521 @@
+-            drawRect(Brush.verticalGradient(listOf(Color.Transparent, pal.bg.copy(alpha = .92f), pal.bg), startY = 0f, endY = size.height * .55f))
++            drawRect(Brush.verticalGradient(listOf(Color.Transparent, pal.bg.copy(alpha = .96f), pal.bg), startY = 0f, endY = 30.dp.toPx()))
+@@ -566 +566,2 @@
+-                    val pw = w * 1.18f; val ph = size.height * .82f
++                    // капсула как у Claude: по центру значка, ~64×42 dp, не прижимается к краю
++                    val pw = minOf(w * .92f, 64.dp.toPx()); val ph = 42.dp.toPx()
+@@ -570 +571 @@
+-                    drawRoundRect(pillC, topLeft = Offset((sx - pw / 2).coerceIn(0f, size.width - pw), (size.height - ph) / 2),
++                    drawRoundRect(pillC, topLeft = Offset(sx - pw / 2, (size.height - ph) / 2),
+@@ -576 +577 @@
+-                        drawRoundRect(ghostC.copy(alpha = ghostC.alpha * g), topLeft = Offset((gx - pw / 2).coerceIn(0f, size.width - pw), (size.height - ph) / 2),
++                        drawRoundRect(ghostC.copy(alpha = ghostC.alpha * g), topLeft = Offset(gx - pw / 2, (size.height - ph) / 2),
+diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,2 +1,2 @@
+-Версия 10.9.22
+-• Новая нижняя панель: только значки, под выбранным — капсула. Зажми и веди пальцем — над пальцем всплывает подпись раздела, отпусти — перейдёшь туда
++Версия 10.9.23
++• Нижняя панель: капсула теперь ровно по центру значка и аккуратного размера (не вылезает за край), список под панелью не просвечивает
