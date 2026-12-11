@@ -1,6 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Виджет «Урок сейчас»: тёмно-синяя плитка -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <corners android:radius="24dp" />
-    <gradient android:angle="270" android:startColor="#FF1B2433" android:endColor="#FF111722" />
-</shape>
+<!-- Виджет «Урок сейчас»: зимний вайб — ночное синее небо, переходящее в фиолетовый, с бирюзовым отсветом сияния -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <corners android:radius="24dp" />
+            <gradient android:angle="315" android:startColor="#FF12203A" android:centerColor="#FF182247" android:endColor="#FF2A1C4E" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <corners android:radius="24dp" />
+            <gradient android:type="radial" android:centerX="0.85" android:centerY="0.0" android:gradientRadius="220dp"
+                android:startColor="#553FE0D0" android:centerColor="#1A3FA8E0" android:endColor="#00000000" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <corners android:radius="24dp" />
+            <gradient android:type="radial" android:centerX="0.1" android:centerY="1.0" android:gradientRadius="200dp"
+                android:startColor="#409B6BFF" android:endColor="#00000000" />
+        </shape>
+    </item>
+</layer-list>

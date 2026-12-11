@@ -1,0 +1,53 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -129,0 +130,3 @@
++        /** Ледяной акцент «Зимнего вайба» (#8ecbff). */
++        const val WINTER_ACC = 0xFF8ECBFF.toInt()
++
+@@ -132,0 +136,2 @@
++            // зимний вайб (ледяной акцент): вместо чёрного — ночное синее небо
++            val w = acc == WINTER_ACC
+@@ -134,2 +139,3 @@
+-                bg = Color.Black, bg2 = hc(h, 30 * k, 10f), card = hc(h, 10 * k, 7f), card2 = hc(h, 10 * k, 10.5f),
+-                tonal = hc(h, 30 * k, 11f), line = hc(h, 8 * k, 16f), ink = Color(0xFFF2F2F2), mut = hc(h, 6 * k, 56f),
++                bg = if (w) hc(h, 48f, 6f) else Color.Black, bg2 = hc(h, 30 * k, 10f), card = if (w) hc(h, 34f, 10f) else hc(h, 10 * k, 7f),
++                card2 = if (w) hc(h, 34f, 13.5f) else hc(h, 10 * k, 10.5f),
++                tonal = hc(h, 30 * k, 11f), line = if (w) hc(h, 30f, 21f) else hc(h, 8 * k, 16f), ink = Color(0xFFF2F2F2), mut = hc(h, 6 * k, 56f),
+@@ -274,0 +281 @@
++    remember { WinterVibe.once(ctx); 0 }
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+@@ -63 +63 @@
+-    "#e0388f", "#ff5c8a", "#f9a8d4", "#ff6f61", "#ef4444", "#ff7a1a", "#ffab91", "#f5c518", "#a3e635", "#22c55e",
++    WINTER_ACCENT, "#e0388f", "#ff5c8a", "#f9a8d4", "#ff6f61", "#ef4444", "#ff7a1a", "#ffab91", "#f5c518", "#a3e635", "#22c55e",
+@@ -65,0 +66,18 @@
++/** «Зимний вайб»: ледяной голубой акцент — фон, карточки и виджеты становятся холодно-синими. */
++const val WINTER_ACCENT = "#8ecbff"
++
++/** Один раз после обновления включаем зимние цвета (вернуть свой цвет можно в «Цвет»). */
++object WinterVibe {
++    fun once(c: Context) {
++        val p = c.getSharedPreferences(ScheduleWidget.PREFS, Context.MODE_PRIVATE)
++        if (p.getBoolean("wvibe1", false)) return
++        p.edit().putBoolean("wvibe1", true).apply()
++        apply(c)
++    }
++    fun apply(c: Context) {
++        ThemeStore.set(c, "accent", WINTER_ACCENT)
++        ThemeStore.set(c, "winter", "on")
++        try { ScheduleWidget.updateAll(c) } catch (_: Throwable) {}
++    }
++}
++
+@@ -151,0 +170 @@
++        Btn(pal, "🧊 Зимний вайб — ледяные цвета", Modifier.fillMaxWidth().padding(top = 8.dp)) { WinterVibe.apply(ctx); tick++; NativeHost.haptic(); NativeHost.themeChanged() }
+diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,2 +1,2 @@
+-Версия 10.9.20
+-• Снег на виджетах ровнее: пышная шапка по всему верху, не залезает за скруглённые углы
++Версия 10.9.21
++• Зимний вайб 🧊: ледяной голубой цвет приложения и виджетов (включился сам). Виджет «Урок сейчас» — ночное небо с отсветом северного сияния. Вернуть свой цвет — Настройки → «Цвет», включить зиму снова — Настройки → «Зима» → «Зимний вайб»

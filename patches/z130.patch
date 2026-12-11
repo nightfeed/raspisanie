@@ -1,0 +1,17 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 129
+-        versionName = "10.9.20"
++        versionCode = 130
++        versionName = "10.9.21"
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java b/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
+--- a/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
++++ b/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
+@@ -242 +242,4 @@
+-                    bg = 0xF5000000; line = c(h, 8 * k, 17);
++                    // зимний вайб (ледяной акцент) — ночное синее небо вместо чёрного, как в приложении
++                    boolean w = accent == 0xFF8ECBFF;
++                    bg = w ? (0xF5 << 24) | (c(h, 48, 6) & 0xFFFFFF) : 0xF5000000;
++                    line = w ? c(h, 30, 24) : c(h, 8 * k, 17);
