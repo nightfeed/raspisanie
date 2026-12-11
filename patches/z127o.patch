@@ -1,0 +1,113 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -264,0 +265,2 @@
++    /** Ответ на выбор фото для виджета «Урок сейчас»: true — сохранили. */
++    val wbgPicked = kotlinx.coroutines.flow.MutableSharedFlow<Boolean>(extraBufferCapacity = 2)
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
+@@ -245,0 +246,11 @@
++    /** Своё фото на фон виджета «Урок сейчас». */
++    @Suppress("DEPRECATION")
++    fun pickWidgetBg() {
++        try {
++            val i = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
++            startActivityForResult(Intent.createChooser(i, "Фото на виджет"), REQ_WBG)
++        } catch (e: Exception) {
++            NativeHost.toast("Не нашлась галерея")
++        }
++    }
++
+@@ -305,0 +317,8 @@
++            REQ_WBG -> if (uri != null) {
++                val u: android.net.Uri = uri
++                Thread {
++                    val ok = LessonWidget.savePhoto(this, u)
++                    NativeHost.wbgPicked.tryEmit(ok)
++                    if (ok) NativeHost.toast("🖼 Фото на виджете")
++                }.start()
++            }
+@@ -424,0 +444 @@
++        private const val REQ_WBG = 45
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+@@ -320 +320,2 @@
+-        Column {
++      Box(Modifier.fillMaxWidth()) {
++        Column(Modifier.padding(end = 46.dp)) {
+@@ -360,0 +362,2 @@
++        Mascot(Modifier.align(Alignment.BottomEnd), if (st.type == "les" || st.type == "brk" || st.type == "before") 42.dp else 56.dp)
++      }
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+@@ -184,0 +185,2 @@
++        WidgetLessonSettings(pal, ctx, tick) { tick++ }
++
+@@ -230,0 +233,53 @@
++
++/** Настройки виджета «Урок сейчас» и напоминания перед уроком. */
++@OptIn(ExperimentalLayoutApi::class)
++@Composable
++private fun WidgetLessonSettings(pal: Pal, ctx: Context, tick: Int, bump: () -> Unit) {
++    val p = remember { LessonWidget.prefs(ctx) }
++    fun apply() { LessonWidget.updateAll(ctx); LessonAlarm.schedule(ctx); bump(); NativeHost.haptic() }
++    H(pal, "Виджет «Урок сейчас» 🦉")
++    Text("Добавь на рабочий стол: зажми пустое место → Виджеты → «Урок сейчас».", color = pal.mut, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
++    val hasPhoto = remember(tick) { p.getBoolean("w2_photo", false) && LessonWidget.photoFile(ctx).exists() }
++    var phBtn by remember { mutableStateOf("🖼 Своё фото") }
++    LaunchedEffect(Unit) {
++        NativeHost.wbgPicked.collect { ok -> phBtn = if (ok) "🖼 Своё фото" else "🖼 Не получилось"; bump() }
++    }
++    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++        Btn(pal, phBtn, Modifier.weight(1f)) { NativeHost.act?.pickWidgetBg() }
++        if (hasPhoto) Btn(pal, "🗑 Без фото", Modifier.weight(1f), kind = 2) { p.edit().putBoolean("w2_photo", false).apply(); LessonWidget.photoFile(ctx).delete(); apply() }
++    }
++    var al by remember { mutableFloatStateOf(p.getInt("w2_alpha", 92).toFloat()) }
++    Text("Прозрачность фона: ${100 - al.toInt()}%", color = pal.mut, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
++    Slider(al, { al = it }, valueRange = 0f..100f, onValueChangeFinished = { p.edit().putInt("w2_alpha", al.toInt()).apply(); apply() },
++        colors = SliderDefaults.colors(thumbColor = pal.pink, activeTrackColor = pal.pink, inactiveTrackColor = pal.line))
++    Text("Цвет текста", color = pal.mut, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
++    val ink = remember(tick) { p.getInt("w2_ink", 0xFFFFFFFF.toInt()) }
++    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
++        for (c in W2_INK) {
++            val on = c == ink
++            Box(
++                Modifier.size(34.dp).clip(CircleShape).background(Color(c))
++                    .border(if (on) 3.dp else 1.dp, if (on) pal.pink else pal.line, CircleShape)
++                    .bounceClick(scale = .85f) { p.edit().putInt("w2_ink", c).apply(); apply() }
++            )
++        }
++    }
++    Text("Напомнить перед уроком", color = pal.mut, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
++    val rOn = remember(tick) { LessonAlarm.on(ctx) }
++    val rMin = remember(tick) { LessonAlarm.lead(ctx) }
++    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
++        SmallBtn(pal, "Выкл", on = !rOn) { p.edit().putBoolean("remind", false).apply(); apply() }
++        for (m in listOf(1, 2, 5, 10)) SmallBtn(pal, "за $m мин", on = rOn && rMin == m) {
++            p.edit().putBoolean("remind", true).putInt("remind_min", m).apply(); apply()
++            if (!ChatJob.permitted(ctx)) NativeHost.toast("Включи уведомления для приложения, иначе напоминание не придёт")
++        }
++    }
++    Text("Выходные на виджете", color = pal.mut, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
++    val rest = remember(tick) { p.getBoolean("w2_rest", true) }
++    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++        SmallBtn(pal, "⛄ «Выходные» с совёнком", on = rest) { p.edit().putBoolean("w2_rest", true).apply(); apply() }
++        SmallBtn(pal, "📅 Уроки на понедельник", on = !rest) { p.edit().putBoolean("w2_rest", false).apply(); apply() }
++    }
++}
++
++private val W2_INK = listOf(0xFFFFFFFF, 0xFFFFE08A, 0xFF5FE0C0, 0xFF7CC8FF, 0xFFFF9EC7, 0xFFFF8A5B, 0xFFB79CFF).map { it.toInt() }
+diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,2 +1,5 @@
+-Версия 10.9.17
+-• Зима ❄️: снегопад поверх экрана, а на карточках, уроках, кнопках дней, вкладках, нижней панели и прямо на буквах заголовков за ~20 секунд нарастают сугробы. Выключить — Настройки → «Зима»
++Версия 10.9.18
++• Новый виджет «Урок сейчас» 🦉: что идёт, сколько до конца, номер и время урока, кабинет, полоска, два следующих урока и совёнок в новогодней шапке. Своё фото на фон, прозрачность и цвет текста — в Настройках
++• Напоминание за 2 минуты до урока: «Скоро урок: Физика · Кабинет 203» (можно за 1/5/10 мин или выключить)
++• На выходных виджет показывает «Выходные» с совёнком
++• Совёнок поселился на главной карточке — нажми на него 😉

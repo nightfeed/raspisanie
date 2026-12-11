@@ -1,0 +1,41 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 126
+-        versionName = "10.9.17"
++        versionCode = 127
++        versionName = "10.9.18"
+diff -rN -U0 a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -123,0 +124,17 @@
++        <receiver
++            android:name=".LessonWidget"
++            android:exported="true"
++            android:label="@string/widget2_name">
++            <intent-filter>
++                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
++                <action android:name="android.intent.action.TIME_SET" />
++                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
++                <action android:name="android.intent.action.BOOT_COMPLETED" />
++            </intent-filter>
++            <meta-data
++                android:name="android.appwidget.provider"
++                android:resource="@xml/widget_lesson_info" />
++        </receiver>
++        <receiver
++            android:name=".LessonAlarm"
++            android:exported="false" />
+diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java b/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
+--- a/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
++++ b/app/src/main/java/kz/school/raspisanie8d/ScheduleWidget.java
+@@ -46,0 +47,2 @@
++        // второй виджет «Урок сейчас» и напоминание перед уроком обновляются вместе с этим
++        try { LessonWidget.updateAll(ctx); LessonAlarm.schedule(ctx); } catch (Throwable ignored) {}
+diff -rN -U0 a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -5,0 +6,2 @@
++    <string name="widget2_name">Урок сейчас</string>
++    <string name="widget2_desc">Что идёт, сколько до конца, кабинет и следующие уроки — с совёнком</string>
