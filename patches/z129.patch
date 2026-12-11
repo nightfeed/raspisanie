@@ -1,0 +1,33 @@
+diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -15,2 +15,2 @@
+-        versionCode = 128
+-        versionName = "10.9.19"
++        versionCode = 129
++        versionName = "10.9.20"
+diff -rN -U0 a/app/src/main/res/layout/widget.xml b/app/src/main/res/layout/widget.xml
+--- a/app/src/main/res/layout/widget.xml
++++ b/app/src/main/res/layout/widget.xml
+@@ -234 +234 @@
+-        android:layout_height="14dp"
++        android:layout_height="20dp"
+@@ -236,2 +236,2 @@
+-        android:layout_marginStart="2dp"
+-        android:layout_marginEnd="2dp"
++        android:layout_marginStart="16dp"
++        android:layout_marginEnd="16dp"
+diff -rN -U0 a/app/src/main/res/layout/widget_off.xml b/app/src/main/res/layout/widget_off.xml
+--- a/app/src/main/res/layout/widget_off.xml
++++ b/app/src/main/res/layout/widget_off.xml
+@@ -42 +42 @@
+-        android:paddingTop="15dp"
++        android:paddingTop="19dp"
+@@ -496 +496 @@
+-        android:layout_height="14dp"
++        android:layout_height="20dp"
+@@ -498,2 +498,2 @@
+-        android:layout_marginStart="2dp"
+-        android:layout_marginEnd="2dp"
++        android:layout_marginStart="16dp"
++        android:layout_marginEnd="16dp"
