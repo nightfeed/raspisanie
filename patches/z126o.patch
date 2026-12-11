@@ -1,0 +1,91 @@
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/ClassScreen.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/ClassScreen.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ClassScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ClassScreen.kt
+@@ -441 +441 @@
+-                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(pal.card).border(1.dp, pal.line, RoundedCornerShape(14.dp))
++                        Modifier.weight(1f).snowCap(14.dp, 6.dp).clip(RoundedCornerShape(14.dp)).background(pal.card).border(1.dp, pal.line, RoundedCornerShape(14.dp))
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/GradesScreens.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/GradesScreens.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/GradesScreens.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/GradesScreens.kt
+@@ -55 +55 @@
+-                Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(12.dp))
++                Modifier.weight(1f).height(40.dp).snowCap(12.dp, 6.dp).clip(RoundedCornerShape(12.dp))
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -276 +276,2 @@
+-    remember(ver) { Perf.init(ctx); 0 }
++    remember(ver) { Perf.init(ctx); Snow.on.value = ThemeStore.get(ctx, "winter", "on") != "off"; 0 }
++    SnowGrow(t)
+@@ -322,0 +324,2 @@
++        // снегопад поверх всего; касания не ловит
++        SnowFall()
+@@ -430,0 +434 @@
++            val tl = remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+@@ -432 +436 @@
+-                title, fontSize = 34.sp, lineHeight = 37.sp, fontWeight = FontWeight.Black, letterSpacing = (-.8).sp,
++                title, modifier = Modifier.snowText(tl), onTextLayout = { tl.value = it }, fontSize = 34.sp, lineHeight = 37.sp, fontWeight = FontWeight.Black, letterSpacing = (-.8).sp,
+@@ -435 +439 @@
+-                title, color = when (pal.style) { "material" -> pal.pink; "minimal" -> pal.ink; else -> pal.mint },
++                title, modifier = Modifier.snowText(tl), onTextLayout = { tl.value = it }, color = when (pal.style) { "material" -> pal.pink; "minimal" -> pal.ink; else -> pal.mint },
+@@ -461 +465,2 @@
+-            Text(title, color = pal.ink, fontSize = 38.sp, lineHeight = 39.sp, fontWeight = FontWeight.Black, letterSpacing = (-1.4).sp)
++            val tl = remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
++            Text(title, modifier = Modifier.snowText(tl), onTextLayout = { tl.value = it }, color = pal.ink, fontSize = 38.sp, lineHeight = 39.sp, fontWeight = FontWeight.Black, letterSpacing = (-1.4).sp)
+@@ -513,0 +519 @@
++            .snowCap(if (aura) 32.dp else if (pulse) 22.dp else 24.dp, 11.dp)
+@@ -645 +651 @@
+-        Box(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.card).padding(horizontal = 16.dp, vertical = 14.dp)) { content() }
++        Box(modifier.snowCap(16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.card).padding(horizontal = 16.dp, vertical = 14.dp)) { content() }
+@@ -650 +656 @@
+-        Box(modifier.fillMaxWidth().clip(shape).background(auraFill(pal)).border(1.dp, auraEdge(pal), shape).padding(horizontal = 16.dp, vertical = 14.dp)) { content() }
++        Box(modifier.snowCap(22.dp).fillMaxWidth().clip(shape).background(auraFill(pal)).border(1.dp, auraEdge(pal), shape).padding(horizontal = 16.dp, vertical = 14.dp)) { content() }
+@@ -655 +661 @@
+-        modifier.fillMaxWidth().clip(shape).background(if (pal.style == "material") pal.card2 else pal.card)
++        modifier.snowCap(if (pal.style == "minimal") 6.dp else 18.dp).fillMaxWidth().clip(shape).background(if (pal.style == "material") pal.card2 else pal.card)
+@@ -666 +672 @@
+-        Box(Modifier.fillMaxWidth().drawBehind {
++        Box(Modifier.snowCap(4.dp, 10.dp).fillMaxWidth().drawBehind {
+@@ -685 +691 @@
+-        Modifier.fillMaxWidth().clip(shape).then(m).drawBehind {
++        Modifier.snowCap(if (pal.style == "minimal") 6.dp else 24.dp, 12.dp).fillMaxWidth().clip(shape).then(m).drawBehind {
+@@ -701 +707 @@
+-        Modifier.fillMaxWidth().clip(shape).background(pal.card).drawWithCache {
++        Modifier.snowCap(28.dp, 12.dp).fillMaxWidth().clip(shape).background(pal.card).drawWithCache {
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/Profile.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/Profile.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Profile.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Profile.kt
+@@ -157 +157 @@
+-        Box(Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(c1, c2)))) {
++        Box(Modifier.fillMaxWidth().height(140.dp).snowCap(22.dp, 11.dp).clip(RoundedCornerShape(22.dp)).background(Brush.linearGradient(listOf(c1, c2)))) {
+@@ -283 +283 @@
+-                        }.clip(RoundedCornerShape(16.dp)).background(pal.card).border(1.dp, pal.line, RoundedCornerShape(16.dp)).padding(vertical = 12.dp),
++                        }.snowCap(16.dp, 6.dp).clip(RoundedCornerShape(16.dp)).background(pal.card).border(1.dp, pal.line, RoundedCornerShape(16.dp)).padding(vertical = 12.dp),
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+@@ -194 +194 @@
+-                                Modifier.weight(1f).fillMaxSize().graphicsLayer { scaleX = sc; scaleY = sc }.clip(RoundedCornerShape(12.dp))
++                                Modifier.weight(1f).fillMaxSize().graphicsLayer { scaleX = sc; scaleY = sc }.snowCap(12.dp, 6.dp).clip(RoundedCornerShape(12.dp))
+@@ -422 +422 @@
+-        Modifier.fillMaxWidth().bounceClick(scale = .97f) { onClick() }.clip(shape)
++        Modifier.fillMaxWidth().bounceClick(scale = .97f) { onClick() }.snowCap(if (pal.style == "minimal") 4.dp else if (aura) 20.dp else 16.dp).clip(shape)
+diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
+@@ -146,0 +147,7 @@
++        H(pal, "Зима ❄️")
++        val winter = remember(tick) { ThemeStore.get(ctx, "winter", "on") }
++        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++            for ((k, n) in listOf("on" to "❄️ Снег и сугробы", "off" to "Выкл")) SmallBtn(pal, n, on = k == winter) { set("winter", k) }
++        }
++        Text("Снегопад поверх экрана, а на карточках и кнопках за полминуты нарастают сугробы.", color = pal.mut, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
++
+diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,2 +1,2 @@
+-Версия 10.9.16
+-• Пятница: если в BilimClass на эту пятницу меньше 7 уроков — седьмого урока нет. Если 7 — седьмой берётся из BilimClass. Остальные дни как были
++Версия 10.9.17
++• Зима ❄️: снегопад поверх экрана, а на карточках, уроках, кнопках дней, вкладках, нижней панели и прямо на буквах заголовков за ~20 секунд нарастают сугробы. Выключить — Настройки → «Зима»
