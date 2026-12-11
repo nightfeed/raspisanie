@@ -1,0 +1,5 @@
+24:Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libjingle_peerconnection_so.so, liblitertlm_jni.so. Run with --info option to learn more.
+51:> Task :app:processReleaseResources FAILED
+56:* What went wrong:
+60:     ERROR: /home/runner/work/raspisanie/raspisanie/Raspisanie8D/app/src/main/res/xml/widget_lesson_info.xml:14: AAPT: error: resource layout/widget_lesson (aka kz.school.raspisanie8d:layout/widget_lesson) not found.
+69:BUILD FAILED in 1m 55s
