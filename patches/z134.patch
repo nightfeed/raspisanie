@@ -5,7 +5,7 @@ diff -rN -U0 a/app/build.gradle.kts b/app/build.gradle.kts
 -        versionCode = 133
 -        versionName = "10.9.24"
 +        versionCode = 134
-+        versionName = "10.9.25"
++        versionName = "11.0.0"
 diff -rN -U0 a/app/src/main/java/kz/school/raspisanie8d/SyncStore.java b/app/src/main/java/kz/school/raspisanie8d/SyncStore.java
 --- a/app/src/main/java/kz/school/raspisanie8d/SyncStore.java
 +++ b/app/src/main/java/kz/school/raspisanie8d/SyncStore.java

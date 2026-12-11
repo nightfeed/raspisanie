@@ -30,12 +30,16 @@ diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt 
 diff -rN -U0 a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
 --- a/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
 +++ b/overlay/app/src/main/java/kz/school/raspisanie8d/SettingsSheet.kt
-@@ -232,0 +233,6 @@
+@@ -232,0 +233,10 @@
 +            Text("Уведомлять о новых оценках, СОР и СОЧ", color = pal.mut, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp, bottom = 8.dp))
 +            val gOn = remember(tick) { GradeAlerts.on(ctx) }
 +            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 +                SmallBtn(pal, "🔔 Вкл", on = gOn) { NativeHost.act?.gradeNotify(true); tick++; NativeHost.haptic() }
 +                SmallBtn(pal, "Выкл", on = !gOn) { NativeHost.act?.gradeNotify(false); tick++; NativeHost.haptic() }
++                SmallBtn(pal, "🧪 Тест") {
++                    NativeHost.haptic()
++                    if (!GradeAlerts.test(ctx)) { NativeHost.act?.gradeNotify(true); tick++; NativeHost.toast("Разреши уведомления и нажми «Тест» ещё раз") }
++                }
 +            }
 diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
 --- a/overlay/whatsnew.txt
@@ -43,6 +47,6 @@ diff -rN -U0 a/overlay/whatsnew.txt b/overlay/whatsnew.txt
 @@ -1,2 +1,3 @@
 -Версия 10.9.24
 -• Нижняя панель вернулась прежняя: «жидкая» капсула с подписями и снегом сверху
-+Версия 10.9.25
++Версия 11.0.0
 +• Уведомления о новых оценках: когда в журнале BilimClass появляется оценка, СОР или СОЧ, приходит уведомление с предметом и оценкой
-+• Включить или выключить: Настройки → BilimClass → «Уведомлять о новых оценках»
++• Включить или выключить: Настройки → BilimClass → «Уведомлять о новых оценках». Кнопка «🧪 Тест» покажет, как выглядит уведомление

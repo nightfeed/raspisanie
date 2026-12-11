@@ -53,6 +53,21 @@ final class GradeAlerts {
         prefs(c).edit().remove("known").apply();
     }
 
+    /** Кнопка в настройках: показать, как выглядит уведомление. false — уведомления запрещены. */
+    static boolean test(Context c) {
+        if (!ChatJob.permitted(c)) return false;
+        Grade g = new Grade();
+        g.date = dayKey(0);
+        g.subject = "Физика";
+        g.key = "test";
+        g.title = "Физика · 9/10";
+        g.text = "Новая оценка, " + human(g.date) + " (это пример)";
+        List<Grade> one = new ArrayList<>();
+        one.add(g);
+        show(c, one);
+        return true;
+    }
+
     /** Одна оценка из журнала. */
     private static final class Grade {
         String key, date, subject, title, text;
