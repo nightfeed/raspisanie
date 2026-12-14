@@ -1,0 +1,32 @@
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ClassScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ClassScreen.kt
+@@ -270,7 +270,7 @@
+         Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 110.dp),
+         verticalArrangement = Arrangement.spacedBy(10.dp),
+     ) {
+-        item { Header(pal, "Класс " + Gate.className(ctx)) }
++        item { Header(pal, ("Класс " + Gate.className(ctx)).trim()) }
+         item {
+             Tile(pal, null, "Ассистент", "спроси или поручи что угодно", orb = true) { NativeHost.open(Ov.Ai) }
+         }
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Ai.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Ai.kt
+@@ -201,7 +201,7 @@
+ private fun sysPrompt(data: NData): String {
+     val d = Calendar.getInstance(); val t = (d.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) }
+     val wd = arrayOf("Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота")
+-    return "Ты — Ассистент в школьном приложении «Расписание уроков» ${Gate.className()} класса (Казахстан). Помогаешь ученику с учёбой: объясняешь темы простыми словами, решаешь задачи с пояснением шагов, помогаешь с текстами, планами и расписанием. " +
++    return "Ты — Ассистент в школьном приложении «Расписание уроков»${Gate.className().let { if (it.isEmpty()) "" else " $it класса" }} (Казахстан). Помогаешь ученику с учёбой: объясняешь темы простыми словами, решаешь задачи с пояснением шагов, помогаешь с текстами, планами и расписанием. " +
+         "Отвечай на языке вопроса (обычно по-русски), понятно и по делу, без воды. Оформляй ответ Markdown: короткие абзацы, списки, **жирный** для главного. Если не уверен в факте — так и скажи, не выдумывай. " +
+         "Собеседник — подросток: не пиши взрослый, опасный или оскорбительный контент.\n" +
+         "Сейчас: ${wd[d.get(Calendar.DAY_OF_WEEK) - 1]}, ${d.get(Calendar.DAY_OF_MONTH)} ${MON[d.get(Calendar.MONTH)]} ${d.get(Calendar.YEAR)}, %02d:%02d.\n".format(d.get(Calendar.HOUR_OF_DAY), d.get(Calendar.MINUTE)) +
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,4 +1,4 @@
+-Версия 11.3.0
+-• Свои группы: «Класс» → «Сообщения, группы и звонки» → «＋ Создать». Дай группе название и добавь людей через поиск по нику или @юзернейму
+-• Группу видят только те, кого ты добавил. Создатель добавляет и убирает людей, может переименовать или удалить группу, а любой участник может выйти
++Версия 11.3.1
++• Если в сборке не задано название класса, приложение и бот его не пишут: просто «Расписание уроков»
++• Свои группы: «Класс» → «Сообщения, группы и звонки» → «＋ Создать». Группу видят только те, кого ты добавил
+ • Расписание класса можно заполнить прямо в приложении: вручную или по фото

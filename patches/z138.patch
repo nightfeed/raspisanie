@@ -1,0 +1,34 @@
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -12,8 +12,8 @@
+         applicationId = "kz.school.raspisanie8d"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 137
+-        versionName = "11.3.0"
++        versionCode = 138
++        versionName = "11.3.1"
+         // Только ARM — это все настоящие телефоны. x86 нужен лишь эмуляторам, а весил ~50 МБ.
+         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+     }
+--- a/app/src/main/java/kz/school/raspisanie8d/Gate.java
++++ b/app/src/main/java/kz/school/raspisanie8d/Gate.java
+@@ -50,7 +50,8 @@
+         return cfg;
+     }
+ 
+-    /** Название класса для заголовков: server.json → name (его пишет build.yml). По умолчанию 8 «Д». */
++    /** Название класса для заголовков: server.json → name (его пишет build.yml). Не задано — пустая строка,
++     *  и класс нигде не пишется, просто «Расписание уроков». */
+     static String className(Context c) {
+         cfg(c);
+         return className();
+@@ -59,7 +60,7 @@
+     static String className() {
+         JSONObject j = cfg;
+         String n = j == null ? "" : j.optString("name", "").trim();
+-        return n.isEmpty() ? "8 «Д»" : n;
++        return n;
+     }
+ 
+     /** Канал обновлений: "" — основная сборка (теги v11.1.0), иначе сборка покупателя (теги «канал-v11.1.0»). */
