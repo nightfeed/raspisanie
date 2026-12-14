@@ -1,0 +1,114 @@
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -12,8 +12,8 @@
+         applicationId = "kz.school.raspisanie8d"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 134
+-        versionName = "11.0.0"
++        versionCode = 135
++        versionName = "11.1.0"
+         // Только ARM — это все настоящие телефоны. x86 нужен лишь эмуляторам, а весил ~50 МБ.
+         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+     }
+--- a/app/src/main/java/kz/school/raspisanie8d/Gate.java
++++ b/app/src/main/java/kz/school/raspisanie8d/Gate.java
+@@ -50,6 +50,23 @@
+         return cfg;
+     }
+ 
++    /** Название класса для заголовков: server.json → name (его пишет build.yml). По умолчанию 8 «Д». */
++    static String className(Context c) {
++        cfg(c);
++        return className();
++    }
++
++    static String className() {
++        JSONObject j = cfg;
++        String n = j == null ? "" : j.optString("name", "").trim();
++        return n.isEmpty() ? "8 «Д»" : n;
++    }
++
++    /** Канал обновлений: "" — основная сборка (теги v11.1.0), иначе сборка покупателя (теги «канал-v11.1.0»). */
++    static String updChannel(Context c) {
++        return cfg(c).optString("upd", "").trim();
++    }
++
+     static String api(Context c) {
+         return cfg(c).optString("api", "").trim().replaceAll("/+$", "");
+     }
+--- a/app/src/main/java/kz/school/raspisanie8d/Updater.java
++++ b/app/src/main/java/kz/school/raspisanie8d/Updater.java
+@@ -31,7 +31,7 @@
+ public final class Updater {
+ 
+     public static final String REPO = "nightfeed/raspisanie";
+-    private static final String API = "https://api.github.com/repos/" + REPO + "/releases?per_page=20";
++    private static final String API = "https://api.github.com/repos/" + REPO + "/releases?per_page=100";
+     private static final String PREFS = "updater";
+     private static final Pattern TAG = Pattern.compile("^[vV]?(\\d+(?:\\.\\d+)+)$");
+     /** «Позже» — не напоминать об этой версии столько времени. */
+@@ -92,7 +92,7 @@
+             JSONObject msg = new JSONObject();
+             try {
+                 cleanup(c);
+-                JSONObject best = latest();
++                JSONObject best = latest(c);
+                 String cur = currentVersion(c);
+                 if (best != null && compare(best.getString("ver"), cur) > 0) {
+                     found = best;
+@@ -117,13 +117,16 @@
+     }
+ 
+     /** Самый новый релиз с тегом-версией и APK во вложениях. */
+-    private static JSONObject latest() throws Exception {
++    private static JSONObject latest(Context c) throws Exception {
+         JSONArray arr = new JSONArray(get(API));
++        // у сборки покупателя свои релизы с тегами «канал-v11.1.0», у основной — «v11.1.0»
++        String ch = Gate.updChannel(c);
++        Pattern tag = ch.isEmpty() ? TAG : Pattern.compile("^" + Pattern.quote(ch) + "-[vV](\\d+(?:\\.\\d+)+)$");
+         JSONObject best = null;
+         for (int i = 0; i < arr.length(); i++) {
+             JSONObject r = arr.getJSONObject(i);
+             if (r.optBoolean("draft") || r.optBoolean("prerelease")) continue;
+-            Matcher m = TAG.matcher(r.optString("tag_name", "").trim());
++            Matcher m = tag.matcher(r.optString("tag_name", "").trim());
+             if (!m.matches()) continue; // старые релизы с тегами v1, v2… (номер сборки) пропускаем
+             String ver = m.group(1);
+             JSONArray as = r.optJSONArray("assets");
+--- a/app/src/main/java/kz/school/raspisanie8d/ChatJob.java
++++ b/app/src/main/java/kz/school/raspisanie8d/ChatJob.java
+@@ -47,15 +47,10 @@
+         Push.sync(c);
+     }
+ 
++    /** Беседы класса больше нет (11.1.0): фоновую проверку беседы не ставим, задачу из старых версий снимаем. */
+     static void schedule(Context c) {
+-        if (!enabled(c)) return;
+         JobScheduler js = c.getSystemService(JobScheduler.class);
+-        if (js == null || js.getPendingJob(ID) != null) return;
+-        js.schedule(new JobInfo.Builder(ID, new ComponentName(c, ChatJob.class))
+-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+-                .setPeriodic(15 * 60 * 1000L)
+-                .setPersisted(true)
+-                .build());
++        if (js != null && js.getPendingJob(ID) != null) js.cancel(ID);
+     }
+ 
+     static void cancel(Context c) {
+--- a/app/src/main/java/kz/school/raspisanie8d/Push.java
++++ b/app/src/main/java/kz/school/raspisanie8d/Push.java
+@@ -126,12 +126,6 @@
+             Notifs.cancelCall(app);
+             return;
+         }
+-        if (!"chat".equals(kind)) return;
+-        try {
+-            ChatJob.pushed(getApplicationContext(), Long.parseLong(d.get("id")),
+-                    String.valueOf(d.get("nick")), String.valueOf(d.get("text")), "1".equals(d.get("p")));
+-        } catch (Exception ignored) {
+-            // кривое сообщение — пропускаем
+-        }
++        // "chat" — сообщения беседы класса: беседы больше нет (11.1.0), такие пуши молча пропускаем
+     }
+ }
