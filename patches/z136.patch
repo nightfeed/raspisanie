@@ -1,0 +1,125 @@
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -12,8 +12,8 @@
+         applicationId = "kz.school.raspisanie8d"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 135
+-        versionName = "11.1.0"
++        versionCode = 136
++        versionName = "11.2.0"
+         // Только ARM — это все настоящие телефоны. x86 нужен лишь эмуляторам, а весил ~50 МБ.
+         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+     }
+--- a/app/src/main/java/kz/school/raspisanie8d/Gate.java
++++ b/app/src/main/java/kz/school/raspisanie8d/Gate.java
+@@ -247,7 +247,7 @@
+         HttpURLConnection h = (HttpURLConnection) new URL(u).openConnection();
+         if (hw != null) h.setRequestProperty("X-Hwid", hw);
+         h.setConnectTimeout(10_000);
+-        h.setReadTimeout(15_000);
++        h.setReadTimeout(u.contains("/club/lessons/photo") ? 120_000 : 15_000); // ИИ читает фото расписания долго
+         h.setRequestProperty("User-Agent", "Raspisanie-app");
+         if (post != null) {
+             h.setRequestMethod("POST");
+--- a/app/src/main/java/kz/school/raspisanie8d/Schedule.java
++++ b/app/src/main/java/kz/school/raspisanie8d/Schedule.java
+@@ -10,7 +10,7 @@
+ /** Расписание уроков и расчёт того, что показывать в виджете прямо сейчас. */
+ public final class Schedule {
+ 
+-    static final String[][] TIMES = {
++    static final String[][] DEF_TIMES = {
+             {"08:00", "08:45"}, {"08:50", "09:35"}, {"09:45", "10:30"}, {"10:40", "11:25"},
+             {"11:30", "12:15"}, {"12:20", "13:05"}, {"13:10", "13:55"}
+     };
+@@ -18,7 +18,7 @@
+     static final String[] DAYS = {"Понедельник", "Вторник", "Среда", "Четверг", "Пятница"};
+ 
+     /** [день][урок] = {предмет, кабинет}. Правки ручкой с фото уже учтены. */
+-    static final String[][][] LESSONS = {
++    static final String[][][] DEF_LESSONS = {
+             { // Понедельник
+                     {"Классный час", "307"}, {"Иностранный язык", "408"}, {"Алгебра", "402"},
+                     {"Физика", "410"}, {"Химия", "203"}, {"Геометрия", "401"},
+@@ -41,6 +41,61 @@
+                     {"Русский язык", "401"}, {"Личная безопасность", "401"}}
+     };
+ 
++    /** Звонки и уроки, которые сейчас показываются: встроенные (8 «Д»), заполненные классом в приложении
++     *  или пустые у новой сборки для другого класса, пока расписание не заполнили. */
++    static volatile String[][] TIMES = DEF_TIMES;
++    static volatile String[][][] LESSONS = DEF_LESSONS;
++    /** true — расписание не встроенное (своё у класса или пустое): особые правила 8 «Д» не действуют. */
++    static volatile boolean custom = false;
++    private static volatile boolean loaded = false;
++    static final String BASE_KEY = "tt_base";
++
++    /** Подтянуть сохранённое расписание класса (один раз). */
++    static void ensure(Context ctx) {
++        if (loaded || ctx == null) return;
++        loaded = true;
++        String j = "";
++        try { j = ctx.getSharedPreferences(ScheduleWidget.PREFS, Context.MODE_PRIVATE).getString(BASE_KEY, ""); } catch (Exception ignored) {}
++        boolean buyer = false;
++        try { buyer = !Gate.updChannel(ctx).isEmpty(); } catch (Throwable ignored) {}
++        apply(j, buyer);
++    }
++
++    /** Поставить расписание из JSON {times:[[c,до]], days:[[[предмет,кабинет]]×5]}; пусто — встроенное или пустое. */
++    static void apply(String json, boolean buyer) {
++        String[][] t = null; String[][][] d = null;
++        try {
++            if (json != null && !json.isEmpty()) {
++                org.json.JSONObject o = new org.json.JSONObject(json);
++                org.json.JSONArray ta = o.getJSONArray("times"), da = o.getJSONArray("days");
++                int n = Math.min(ta.length(), 10);
++                t = new String[n][];
++                for (int i = 0; i < n; i++) t[i] = new String[]{ta.getJSONArray(i).getString(0), ta.getJSONArray(i).getString(1)};
++                d = new String[5][][];
++                for (int k = 0; k < 5; k++) {
++                    org.json.JSONArray a = k < da.length() ? da.optJSONArray(k) : null;
++                    int len = a == null ? 0 : Math.min(a.length(), n);
++                    while (len > 0 && a.optJSONArray(len - 1) != null && a.optJSONArray(len - 1).optString(0).trim().isEmpty()) len--;
++                    d[k] = new String[len][];
++                    for (int i = 0; i < len; i++) {
++                        org.json.JSONArray l = a.optJSONArray(i);
++                        String sj = l == null ? "" : l.optString(0).trim(), rm = l == null ? "" : l.optString(1).trim();
++                        d[k][i] = sj.isEmpty() ? new String[]{"Окно", "—"} : new String[]{sj, rm.isEmpty() ? "—" : rm};
++                    }
++                }
++            }
++        } catch (Exception e) { t = null; d = null; }
++        if (t != null && t.length > 0) { TIMES = t; LESSONS = d; custom = true; }
++        else if (buyer) { TIMES = DEF_TIMES; LESSONS = new String[][][]{{}, {}, {}, {}, {}}; custom = true; }
++        else { TIMES = DEF_TIMES; LESSONS = DEF_LESSONS; custom = false; }
++    }
++
++    /** Ни одного урока ни в один день — расписание ещё не заполнили. */
++    static boolean empty() {
++        for (String[][] x : LESSONS) if (x.length > 0) return false;
++        return true;
++    }
++
+     /** Один урок конкретного дня. Оценки есть только у уроков из BilimClass. */
+     public static final class Lesson {
+         public final String start, end, subject, room;
+@@ -120,6 +175,7 @@
+      *  перепутаны); из BilimClass к своему предмету подтягиваются только оценки и задание. */
+     static List<Lesson> lessonsFor(Context ctx, Calendar day) {
+         List<Lesson> out = new ArrayList<>();
++        ensure(ctx);
+         int di = dayIndex(day);
+         if (di < 0) return out;
+         List<Lesson> synced = null;
+@@ -131,8 +187,8 @@
+         // пятница: если в BilimClass 7 уроков — седьмой берём оттуда (последний по времени)
+         int fri = -1;
+         // пятница: в BilimClass есть уроки, но меньше 7 — седьмого урока нет
+-        boolean noSeventh = di == 4 && pool.size() > 0 && pool.size() < 7;
+-        if (di == 4 && pool.size() >= 7) {
++        boolean noSeventh = !custom && di == 4 && pool.size() > 0 && pool.size() < 7;
++        if (!custom && di == 4 && pool.size() >= 7) {
+             int bm = -1;
+             for (int j = 0; j < pool.size(); j++) {
+                 int m;

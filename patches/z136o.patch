@@ -1,0 +1,116 @@
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ClassScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ClassScreen.kt
+@@ -306,6 +306,11 @@
+                 if (!admin) "Удаление чужих опросов, событий и ДЗ" else if (maint) "🛠 Сейчас техработы — приложение закрыто для всех" else "Люди, мут, бан, контент, каникулы, техработы",
+             ) { NativeHost.open(Ov.Admin) }
+         }
++        if (LessonOvr.can.value && LessonOvr.baseOk.value) item {
++            Tile(pal, "📅", "Расписание класса", if (Schedule.empty()) "ещё не заполнено: по фото или вручную" else "уроки, кабинеты и звонки, по фото или вручную") {
++                NativeHost.open(Ov.TtEdit)
++            }
++        }
+         item {
+             LaunchedEffect(NativeHost.shown.intValue) { DmStore.refresh(ctx) }
+             Tile(pal, "✉️", "Личные сообщения и звонки", "написать или позвонить однокласснику", badge = if (DmStore.unread > 0) "${DmStore.unread}" else null) {
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -212,6 +212,8 @@
+     object DmList : Ov(false)
+     data class Dm(val pid: String, val nick: String, val ava: String) : Ov(false)
+     object Call : Ov(false)
++    /** Расписание класса целиком: уроки, кабинеты, звонки, по фото или вручную. */
++    object TtEdit : Ov(false)
+ }
+ 
+ /** Всё приложение — Compose. Здесь навигация, слои поверх, уведомления и связь с MainActivity. */
+@@ -351,6 +353,7 @@
+         is Ov.DmList -> DmListScreen(pal, ctx)
+         is Ov.Dm -> DmScreen(pal, ctx, o)
+         is Ov.Call -> CallScreen(pal, ctx)
++        is Ov.TtEdit -> TtEditScreen(pal, ctx)
+     }
+ }
+ 
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Lessons.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Lessons.kt
+@@ -25,13 +25,15 @@
+     @Volatile private var cur: JSONObject? = null
+     /** Может ли этот телефон менять расписание (приходит с сервера). */
+     val can = mutableStateOf(false)
++    /** Сервер умеет хранить расписание класса целиком (новый сервер). */
++    val baseOk = mutableStateOf(false)
+ 
+     private fun prefs(c: Context) = c.getSharedPreferences(ScheduleWidget.PREFS, Context.MODE_PRIVATE)
+ 
+     private fun data(c: Context?): JSONObject {
+         cur?.let { return it }
+         val j = try { JSONObject(c?.let { prefs(it).getString(KEY, "") } ?: "") } catch (e: Exception) { JSONObject() }
+-        if (c != null) { cur = j; can.value = j.optBoolean("can") }
++        if (c != null) { cur = j; can.value = j.optBoolean("can"); baseOk.value = j.optBoolean("bok"); Schedule.ensure(c) }
+         return j
+     }
+ 
+@@ -50,11 +52,25 @@
+ 
+     /** Сохранить ответ сервера. true — правки поменялись и экран надо перерисовать. */
+     fun save(c: Context, r: JSONObject): Boolean {
+-        val j = JSONObject().put("v", r.optLong("v")).put("can", r.optBoolean("can"))
++        val j = JSONObject().put("v", r.optLong("v")).put("can", r.optBoolean("can")).put("bok", r.has("base"))
+             .put("perm", r.optJSONObject("perm") ?: JSONObject()).put("date", r.optJSONObject("date") ?: JSONObject())
+         val old = data(c)
+         can.value = j.optBoolean("can")
+-        if (old.optLong("v", -1) == j.optLong("v") && old.optBoolean("can") == j.optBoolean("can") && old.has("perm")) return false
++        baseOk.value = j.optBoolean("bok")
++        // расписание класса целиком (только у нового сервера; у старого поля нет — остаётся встроенное)
++        if (r.has("base")) {
++            val nb = r.optJSONObject("base")?.toString() ?: ""
++            val ob = prefs(c).getString(Schedule.BASE_KEY, "") ?: ""
++            if (nb != ob) {
++                prefs(c).edit().putString(Schedule.BASE_KEY, nb).apply()
++                Schedule.apply(nb, Gate.updChannel(c).isNotEmpty())
++                prefs(c).edit().putString(KEY, j.toString()).apply()
++                cur = j
++                try { ScheduleWidget.updateAll(c) } catch (e: Throwable) {}
++                return true
++            }
++        }
++        if (old.optLong("v", -1) == j.optLong("v") && old.optBoolean("can") == j.optBoolean("can") && old.optBoolean("bok") == j.optBoolean("bok") && old.has("perm")) return false
+         prefs(c).edit().putString(KEY, j.toString()).apply()
+         cur = j
+         try { ScheduleWidget.updateAll(c) } catch (e: Throwable) {}
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/NativeData.kt
+@@ -38,7 +38,7 @@
+             val pool = ArrayList<JSONObject?>()
+             days?.optJSONObject(key)?.optJSONArray("lessons")?.let { a -> for (i in 0 until a.length()) pool.add(a.optJSONObject(i)) }
+             val row = Schedule.LESSONS[di]
+-            val fri = friLast(di, pool)
++            val fri = if (Schedule.custom) -1 else friLast(di, pool)
+             for (i in row.indices) {
+                 if (i >= Schedule.TIMES.size) break
+                 val ov = LessonOvr.of(null, key, di, i)
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ScheduleScreen.kt
+@@ -269,7 +269,10 @@
+     val isToday = sameDay(day, today)
+     val dIso = NData.iso(day)
+     Column(Modifier.fillMaxWidth()) {
+-        if (list.isEmpty()) Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) { Text("Уроков нет 🎉", color = pal.mut, fontSize = 16.sp) }
++        if (list.isEmpty()) Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) {
++            if (Schedule.empty()) Text("Расписание класса ещё не заполнено.\nЕго заполняют владелец или админ: «Класс» → «Расписание класса».", color = pal.mut, fontSize = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
++            else Text("Уроков нет 🎉", color = pal.mut, fontSize = 16.sp)
++        }
+         if (pal.style == "pulse") {
+             // «Пульс»: уроки — точки на одной линии времени, пройденная часть линии светится акцентом
+             list.forEachIndexed { i, l ->
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,4 +1,4 @@
+-Версия 11.1.0
+-• Беседы класса больше нет. Общаться можно в личных сообщениях
+-• В личных сообщениях больше не показывается весь список людей. Чтобы написать новому человеку, найди его по нику или @юзернейму
+-• Уведомления о личных сообщениях и звонках работают как раньше: «Класс» → «Ник и уведомления» → «На телефон»
++Версия 11.2.0
++• Расписание класса можно заполнить прямо в приложении: уроки, кабинеты и звонки. Владелец и админы открывают «Класс» → «Расписание класса»
++• Можно просто сфотографировать бумажное расписание, и ИИ сам впишет уроки. Останется проверить и сохранить
++• Беседы класса больше нет, а в личных сообщениях людей ищут по нику или @юзернейму
