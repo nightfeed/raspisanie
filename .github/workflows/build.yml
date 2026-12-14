@@ -4,7 +4,26 @@ on:
   push:
     branches-ignore: [ci-log]
     paths-ignore: ["windows/**"]
+  # Ручной запуск. Пустые поля — обычная сборка (8 «Д»). Заполнен «channel» — сборка для покупателя:
+  # свой сервер, свой бот, своё название класса и свои релизы с тегами «channel-v11.1.0».
   workflow_dispatch:
+    inputs:
+      channel:
+        description: "Покупатель: короткое имя латиницей, например school12-7a. Пусто — обычная сборка"
+        required: false
+        default: ""
+      class_name:
+        description: "Название класса в приложении, например 7 «А»"
+        required: false
+        default: ""
+      api_url:
+        description: "Адрес сервера покупателя (https://….workers.dev)"
+        required: false
+        default: ""
+      bot:
+        description: "Telegram-бот покупателя (без @)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -57,12 +76,17 @@ jobs:
 
       # Адрес сервера регистрации и имя бота — из Settings → Secrets and variables → Actions → Variables.
       # Если переменных нет, регистрация в приложении выключена.
+      # Сборка покупателя (ручной запуск с channel) берёт адрес, бота и название класса из полей запуска.
       - name: Настройки регистрации
         env:
-          API_URL: ${{ vars.API_URL }}
-          BOT_NAME: ${{ vars.BOT_NAME }}
+          CHANNEL: ${{ github.event.inputs.channel }}
+          API_URL: ${{ github.event.inputs.channel != '' && github.event.inputs.api_url || vars.API_URL }}
+          BOT_NAME: ${{ github.event.inputs.channel != '' && github.event.inputs.bot || vars.BOT_NAME }}
+          CLASS_NAME: ${{ github.event.inputs.channel != '' && github.event.inputs.class_name || vars.CLASS_NAME }}
         run: |
-          python3 -c "import json,os;json.dump({'api':os.environ.get('API_URL','').strip(),'bot':os.environ.get('BOT_NAME','').strip().lstrip('@')},open('Raspisanie8D/app/src/main/assets/server.json','w'))"
+          if [ -n "$CHANNEL" ] && ! echo "$CHANNEL" | grep -qE '^[a-z0-9][a-z0-9_-]{1,30}$'; then echo "channel: только латиница, цифры, - и _"; exit 1; fi
+          if [ -n "$CHANNEL" ] && { [ -z "$API_URL" ] || [ -z "$BOT_NAME" ]; }; then echo "Для сборки покупателя нужны api_url и bot"; exit 1; fi
+          python3 -c "import json,os;e=os.environ.get;json.dump({'api':e('API_URL','').strip(),'bot':e('BOT_NAME','').strip().lstrip('@'),'name':e('CLASS_NAME','').strip(),'upd':e('CHANNEL','').strip()},open('Raspisanie8D/app/src/main/assets/server.json','w'),ensure_ascii=False)"
           cat Raspisanie8D/app/src/main/assets/server.json
 
       - name: Собрать APK
@@ -100,7 +124,7 @@ jobs:
       # Сборка из другой ветки (не main) — только проверка: APK кладётся в артефакты запуска, релиза нет,
       # чтобы приложения одноклассников не обновились на непроверенную версию.
       - name: APK ветки (без релиза)
-        if: github.ref != 'refs/heads/main'
+        if: github.ref != 'refs/heads/main' && github.event.inputs.channel == ''
         uses: actions/upload-artifact@v4
         with:
           name: apk-${{ github.ref_name }}
@@ -108,7 +132,7 @@ jobs:
 
       # Версия берётся из app/build.gradle.kts (versionName) — по тегу v2.8 приложение узнаёт про обновление.
       - name: Версия и описание
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.event.inputs.channel != ''
         id: ver
         run: |
           V=$(grep -oP 'versionName\s*=\s*"\K[^"]+' Raspisanie8D/app/build.gradle.kts)
@@ -117,10 +141,22 @@ jobs:
           if [ -s Raspisanie8D/whatsnew.txt ]; then cp Raspisanie8D/whatsnew.txt notes.txt; else echo "Версия $V" > notes.txt; fi
 
       - uses: softprops/action-gh-release@v2
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && github.event.inputs.channel == ''
         with:
           tag_name: v${{ steps.ver.outputs.v }}
           name: Расписание уроков ${{ steps.ver.outputs.v }}
           body_path: notes.txt
           files: Raspisanie-${{ steps.ver.outputs.v }}.apk
           make_latest: true
+
+      # Сборка покупателя: отдельный релиз «channel-v11.1.0». Основное приложение такие теги не видит,
+      # а приложения покупателя обновляются только из своих релизов.
+      - name: Релиз покупателя
+        if: github.event.inputs.channel != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.channel }}-v${{ steps.ver.outputs.v }}
+          name: Расписание уроков ${{ steps.ver.outputs.v }} · ${{ github.event.inputs.class_name }} (${{ github.event.inputs.channel }})
+          body_path: notes.txt
+          files: Raspisanie-${{ steps.ver.outputs.v }}.apk
+          make_latest: false
