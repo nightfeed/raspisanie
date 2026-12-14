@@ -1,0 +1,27 @@
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -12,8 +12,8 @@
+         applicationId = "kz.school.raspisanie8d"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 136
+-        versionName = "11.2.0"
++        versionCode = 137
++        versionName = "11.3.0"
+         // Только ARM — это все настоящие телефоны. x86 нужен лишь эмуляторам, а весил ~50 МБ.
+         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+     }
+--- a/app/src/main/java/kz/school/raspisanie8d/Push.java
++++ b/app/src/main/java/kz/school/raspisanie8d/Push.java
+@@ -116,6 +116,11 @@
+             if (!ChatJob.appVisible && ChatJob.enabled(app)) Notifs.dm(app, String.valueOf(d.get("pid")), String.valueOf(d.get("nick")), String.valueOf(d.get("text")));
+             return;
+         }
++        if ("grp".equals(kind)) {
++            // сообщение в закрытой группе: если приложение открыто, группа сама подтянет его опросом
++            if (!ChatJob.appVisible && ChatJob.enabled(app)) Notifs.grp(app, String.valueOf(d.get("gid")), String.valueOf(d.get("name")), String.valueOf(d.get("nick")), String.valueOf(d.get("text")));
++            return;
++        }
+         if ("call".equals(kind)) {
+             final String id = String.valueOf(d.get("id")), pid = String.valueOf(d.get("pid")), nick = String.valueOf(d.get("nick"));
+             if (ChatJob.appVisible) new Handler(Looper.getMainLooper()).post(() -> Calls.incoming(app, id, pid, nick, ""));
