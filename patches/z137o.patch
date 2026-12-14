@@ -1,0 +1,128 @@
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/ClassScreen.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/ClassScreen.kt
+@@ -312,8 +312,9 @@
+             }
+         }
+         item {
+-            LaunchedEffect(NativeHost.shown.intValue) { DmStore.refresh(ctx) }
+-            Tile(pal, "✉️", "Личные сообщения и звонки", "написать или позвонить однокласснику", badge = if (DmStore.unread > 0) "${DmStore.unread}" else null) {
++            LaunchedEffect(NativeHost.shown.intValue) { DmStore.refresh(ctx); GrpStore.refresh(ctx) }
++            val unr = DmStore.unread + GrpStore.unread
++            Tile(pal, "✉️", "Сообщения, группы и звонки", "написать однокласснику или создать свою группу", badge = if (unr > 0) "$unr" else null) {
+                 NativeHost.open(Ov.DmList)
+             }
+         }
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Dm.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Dm.kt
+@@ -111,7 +111,7 @@
+         }
+     }
+     Column(Modifier.fillMaxSize()) {
+-        TopBar(pal, "✉️ Личные сообщения", "видите только вы двое", { NativeHost.close(Ov.DmList) })
++        TopBar(pal, "✉️ Сообщения", "личные — видите только вы двое, группы — только участники", { NativeHost.close(Ov.DmList) })
+         val key = q.trim().lowercase().removePrefix("@")
+         val people = if (key.length < 2) emptyList<JSONObject>() else members.filter {
+             it.optString("nick").lowercase().contains(key) || it.optString("uname").lowercase().contains(key)
+@@ -120,6 +120,7 @@
+             Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 40.dp),
+             verticalArrangement = Arrangement.spacedBy(8.dp),
+         ) {
++            item { GrpSection(pal, ctx) }
+             if (DmStore.list.isNotEmpty()) {
+                 item { Sec(pal, "Диалоги") }
+                 items(DmStore.list.toList()) { x ->
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -214,6 +214,10 @@
+     object Call : Ov(false)
+     /** Расписание класса целиком: уроки, кабинеты, звонки, по фото или вручную. */
+     object TtEdit : Ov(false)
++    /** Закрытые группы: создание, переписка, участники (видят только участники). */
++    object GrpNew : Ov(false)
++    data class Grp(val id: Long) : Ov(false)
++    data class GrpInfo(val id: Long) : Ov(false)
+ }
+ 
+ /** Всё приложение — Compose. Здесь навигация, слои поверх, уведомления и связь с MainActivity. */
+@@ -354,6 +358,9 @@
+         is Ov.Dm -> DmScreen(pal, ctx, o)
+         is Ov.Call -> CallScreen(pal, ctx)
+         is Ov.TtEdit -> TtEditScreen(pal, ctx)
++        is Ov.GrpNew -> GrpNewScreen(pal, ctx)
++        is Ov.Grp -> GrpScreen(pal, ctx, o)
++        is Ov.GrpInfo -> GrpInfoScreen(pal, ctx, o)
+     }
+ }
+ 
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
+@@ -114,6 +114,11 @@
+                 Calls.incoming(this, id, i.getStringExtra("pid") ?: "", i.getStringExtra("nick") ?: "", "")
+                 if (i.getStringExtra("act") == "answer") Calls.accept(this)
+             }
++            "grp" -> {
++                val gid = i.getStringExtra("gid")?.toLongOrNull() ?: return
++                NativeHost.show(4)
++                NativeHost.open(Ov.Grp(gid))
++            }
+             "calling" -> if (Calls.busy) NativeHost.open(Ov.Call)
+             "grades" -> NativeHost.show(1)
+         }
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Notifs.java
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Notifs.java
+@@ -15,7 +15,7 @@
+ final class Notifs {
+     private Notifs() {}
+ 
+-    static final String CH_DM = "dm", CH_CALL = "calls";
++    static final String CH_DM = "dm", CH_CALL = "calls", CH_GRP = "grp";
+     static final int NOTIF_CALL = 4401;
+ 
+     private static boolean ok(Context c) {
+@@ -51,6 +51,35 @@
+         nm.notify(4500 + (pid.hashCode() & 0xFFF), n);
+     }
+ 
++    /** Сообщение в закрытой группе (или «тебя добавили в группу»). */
++    static void grp(Context c, String gid, String name, String nick, String text) {
++        if (!ok(c)) return;
++        NotificationManager nm = c.getSystemService(NotificationManager.class);
++        if (nm == null) return;
++        if (nm.getNotificationChannel(CH_GRP) == null) {
++            NotificationChannel ch = new NotificationChannel(CH_GRP, "Группы", NotificationManager.IMPORTANCE_HIGH);
++            ch.setDescription("Сообщения в группах, где ты участник");
++            nm.createNotificationChannel(ch);
++        }
++        String t = (nick.isEmpty() ? "" : nick + ": ") + text.replace('\n', ' ');
++        if (t.length() > 160) t = t.substring(0, 159) + "…";
++        Intent open = new Intent(c, MainActivity.class).putExtra("open", "grp").putExtra("gid", gid)
++                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
++        int code = 300 + (gid.hashCode() & 0xFFFF);
++        PendingIntent pi = PendingIntent.getActivity(c, code, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
++        Notification n = new Notification.Builder(c, CH_GRP)
++                .setSmallIcon(R.drawable.ic_chat)
++                .setColor(0xFFFF2D78)
++                .setContentTitle("👥 " + name)
++                .setContentText(t)
++                .setStyle(new Notification.BigTextStyle().bigText(t))
++                .setContentIntent(pi)
++                .setAutoCancel(true)
++                .setCategory(Notification.CATEGORY_MESSAGE)
++                .build();
++        nm.notify(6500 + (gid.hashCode() & 0xFFF), n);
++    }
++
+     /** Нам звонят, а приложение закрыто: уведомление с рингтоном, на экране блокировки — на весь экран. */
+     static void incomingCall(Context c, String id, String pid, String nick) {
+         NotificationManager nm = c.getSystemService(NotificationManager.class);
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,4 +1,4 @@
+-Версия 11.2.0
+-• Расписание класса можно заполнить прямо в приложении: уроки, кабинеты и звонки. Владелец и админы открывают «Класс» → «Расписание класса»
+-• Можно просто сфотографировать бумажное расписание, и ИИ сам впишет уроки. Останется проверить и сохранить
+-• Беседы класса больше нет, а в личных сообщениях людей ищут по нику или @юзернейму
++Версия 11.3.0
++• Свои группы: «Класс» → «Сообщения, группы и звонки» → «＋ Создать». Дай группе название и добавь людей через поиск по нику или @юзернейму
++• Группу видят только те, кого ты добавил. Создатель добавляет и убирает людей, может переименовать или удалить группу, а любой участник может выйти
++• Расписание класса можно заполнить прямо в приложении: вручную или по фото
