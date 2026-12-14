@@ -1,0 +1,187 @@
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/GateUi.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/GateUi.kt
+@@ -1,6 +1,7 @@
+ package kz.school.raspisanie8d
+ 
+ import android.content.Context
++import androidx.activity.compose.BackHandler
+ import androidx.compose.animation.AnimatedVisibility
+ import androidx.compose.animation.core.animateFloatAsState
+ import androidx.compose.animation.core.spring
+@@ -18,6 +19,7 @@
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.imePadding
++import androidx.compose.foundation.layout.navigationBarsPadding
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.statusBarsPadding
+ import androidx.compose.foundation.rememberScrollState
+@@ -115,42 +117,69 @@
+ }
+ 
+ 
+-/** Есть новая версия: описание, кнопка «Обновить» с прогрессом скачивания. */
++/**
++ * Обязательное обновление: есть новая версия — приложение закрыто этим экраном, пока её не поставишь.
++ * Ни «Позже», ни крестика: «назад» сворачивает приложение, а при возврате экран снова здесь.
++ * Найденная версия запоминается (Updater.pending), так что экран держится и после перезапуска, и без интернета.
++ */
+ @Composable
+-fun UpdateSheet(pal: Pal) {
++fun UpdateGate(pal: Pal) {
++    val need by NativeHost.mustUpdate
+     val m by NativeHost.update
+-    var info by remember { mutableStateOf<JSONObject?>(null) }
+     var busy by remember { mutableStateOf(false) }
+     var line by remember { mutableStateOf("") }
+     var bar by remember { mutableStateOf(-1) }
+     var page by remember { mutableStateOf("") }
++    LaunchedEffect(need) {
++        val x = need ?: return@LaunchedEffect
++        busy = false; bar = -1; page = x.optString("page")
++        val sz = x.optLong("size")
++        line = "Скачается прямо в приложении" + (if (sz > 0) " · %.1f МБ".format(sz / 1048576.0).replace('.', ',') else "") + ", потом откроется установка."
++    }
+     LaunchedEffect(m) {
+         val x = m ?: return@LaunchedEffect
++        if (need == null) return@LaunchedEffect
+         when (x.optString("state")) {
+-            "available" -> { info = x; busy = false; val sz = x.optLong("size"); line = "Скачается прямо в приложении" + (if (sz > 0) " · %.1f МБ".format(sz / 1048576.0).replace('.', ',') else "") + ", потом откроется установка." }
+-            "progress" -> { bar = x.optInt("pct"); line = "Скачиваю… ${x.optInt("pct")}%" }
++            "progress" -> { busy = true; bar = x.optInt("pct"); line = "Скачиваю… ${x.optInt("pct")}%" }
+             "perm" -> { busy = false; line = "Разреши «Установку неизвестных приложений» для Расписания, вернись и нажми «Обновить» ещё раз." }
+             "installing" -> { busy = false; bar = 100; line = "Открылась установка — нажми «Обновить» в окне Android." }
+-            "error" -> { busy = false; line = x.optString("msg"); page = x.optString("page") }
++            "error" -> { busy = false; line = x.optString("msg"); if (x.optString("page").isNotEmpty()) page = x.optString("page") }
+         }
+     }
+-    val p by animateFloatAsState((bar.coerceAtLeast(0)) / 100f, spring(stiffness = 120f), label = "bar")
+-    SheetBody {
+-        AnimatedVisibility(true, enter = scaleIn(spring(dampingRatio = .5f)) + fadeIn()) { Text("🚀", fontSize = 48.sp) }
+-        SheetTitle(pal, "Новая версия ${info?.optString("ver") ?: ""}", "У тебя ${info?.optString("cur") ?: NativeHost.version()}")
+-        val notes = info?.optString("notes") ?: ""
+-        if (notes.isNotEmpty()) CardBox(pal, Modifier.padding(vertical = 8.dp)) { Text(notes, color = pal.ink, fontSize = 14.sp) }
+-        Text(line, color = pal.mut, fontSize = 13.sp, modifier = Modifier.padding(vertical = 6.dp))
+-        if (bar >= 0) Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(pal.line)) {
+-            Box(Modifier.fillMaxWidth(p).height(8.dp).clip(RoundedCornerShape(4.dp)).background(pal.pink))
+-        }
+-        Spacer(Modifier.height(12.dp))
+-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-            Btn(pal, "Позже", Modifier.weight(1f)) { info?.let { if (!busy) NativeHost.act?.updateLater(it.optString("ver")) }; NativeHost.close(Ov.Update) }
+-            Btn(pal, if (busy) "Скачиваю…" else "Обновить", Modifier.weight(1f), kind = 0, enabled = !busy && info != null) {
+-                busy = true; bar = 0; line = "Подключаюсь…"; NativeHost.act?.updateNow()
++    val on = need != null
++    // «назад» не закрывает экран — только сворачивает приложение
++    BackHandler(enabled = on) { NativeHost.act?.moveTaskToBack(true) }
++    val p by animateFloatAsState((bar.coerceAtLeast(0)) / 100f, spring(stiffness = 120f), label = "updBar")
++    AnimatedVisibility(on, enter = fadeIn(), exit = fadeOut()) {
++        val info = need
++        Box(Modifier.fillMaxSize().background(pal.bg).clickable(remember { MutableInteractionSource() }, null) {}.statusBarsPadding().navigationBarsPadding()) {
++            FxLayer(pal, "aurora", true)
++            Column(
++                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
++                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
++            ) {
++                AnimatedVisibility(true, enter = scaleIn(spring(dampingRatio = .5f)) + fadeIn()) { Text("🚀", fontSize = 64.sp, modifier = Modifier.padding(bottom = 12.dp)) }
++                Text("Нужно обновить приложение", color = pal.ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
++                Text(
++                    "Вышла версия ${info?.optString("ver") ?: ""}, у тебя ${info?.optString("cur")?.ifEmpty { null } ?: NativeHost.version()}. " +
++                        "Пока не обновишь, приложение не откроется.",
++                    color = pal.mut, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp),
++                )
++                val notes = info?.optString("notes") ?: ""
++                if (notes.isNotEmpty()) CardBox(pal, Modifier.padding(top = 14.dp)) { Text(notes, color = pal.ink, fontSize = 14.sp) }
++                Text(line, color = pal.mut, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
++                if (bar >= 0) Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(pal.line)) {
++                    Box(Modifier.fillMaxWidth(p).height(8.dp).clip(RoundedCornerShape(4.dp)).background(pal.pink))
++                }
++                Spacer(Modifier.height(16.dp))
++                Btn(pal, if (busy) "Скачиваю…" else "Обновить", Modifier.fillMaxWidth(), kind = 0, enabled = !busy) {
++                    busy = true; bar = 0; line = "Подключаюсь…"; NativeHost.act?.updateNow()
++                }
++                if (page.isNotEmpty()) Text(
++                    "Не получается? Скачать с сайта", color = pal.mint, fontSize = 14.sp,
++                    modifier = Modifier.padding(top = 14.dp).bounceClick { NativeHost.act?.openReleases(page) },
++                )
+             }
+         }
+-        if (page.isNotEmpty()) Text("Открыть страницу загрузки", color = pal.mint, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp).bounceClick { NativeHost.act?.openReleases(page) })
+     }
+ }
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -239,6 +239,8 @@
+     val gate = mutableStateOf<JSONObject?>(null)
+     /** Последнее сообщение модуля обновлений. */
+     val update = mutableStateOf<JSONObject?>(null)
++    /** Есть новая версия, обязательная к установке: пока не null — приложение закрыто экраном UpdateGate. */
++    val mustUpdate = mutableStateOf<JSONObject?>(null)
+     val syncState = mutableStateOf("")
+     /** Открыть беседу, когда приложение запустили тапом по уведомлению. */
+     var launchChat = false
+@@ -335,6 +337,8 @@
+         GateLayer(pal, ctx)
+         CallBar(pal)
+         CallWatcher(ctx)
++        // обязательное обновление — поверх всего приложения, закрыть нельзя
++        UpdateGate(pal)
+         ToastHost(pal)
+         // снегопад поверх всего; касания не ловит
+         SnowFall()
+@@ -350,7 +354,7 @@
+         is Ov.Admin -> AdminScreen(pal, ctx)
+         is Ov.Solver -> SolverScreen(pal, ctx)
+         is Ov.Draw -> DrawScreen(pal, ctx)
+-        is Ov.Update -> UpdateSheet(pal)
++        is Ov.Update -> Unit // обновление теперь — экран UpdateGate поверх всего
+         is Ov.Hw -> HwSheet(pal, ctx, o)
+         is Ov.Card -> CardSheet(pal, ctx, o)
+         is Ov.Media -> MediaViewer(o)
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/MainActivity.kt
+@@ -71,12 +71,16 @@
+         // Самый нижний «назад»: с любого раздела — на «Уроки», с «Уроков» — свернуть.
+         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+             override fun handleOnBackPressed() {
++                // обязательное обновление: «назад» его не закрывает, только сворачивает приложение
++                if (NativeHost.mustUpdate.value != null) { moveTaskToBack(true); return }
+                 if (NativeHost.closeTop()) return
+                 if (NativeHost.currentTab() != 0) NativeHost.show(0) else moveTaskToBack(true)
+             }
+         })
+ 
+         if (Gate.enabled(this)) Gate.check(this) { r -> NativeHost.gate.value = r }
++        // новую версию уже находили, а она не поставлена — экран обновления сразу, даже без интернета
++        Updater.pending(this)?.let { NativeHost.mustUpdate.value = it; NativeHost.update.value = it }
+         compose?.postDelayed({ checkUpdate(false); started = true }, 1200)
+         compose?.postDelayed({ askGradeNotify() }, 2500)
+         if (NativeHost.launchChat) compose?.postDelayed({ openChatPush() }, 500)
+@@ -179,14 +183,14 @@
+     fun onUpdate(msg: JSONObject, manual: Boolean = false) {
+         NativeHost.update.value = msg
+         when (msg.optString("state")) {
+-            "available" -> NativeHost.open(Ov.Update)
+-            "none" -> if (manual) NativeHost.toast("У тебя последняя версия ✓")
+-            "error" -> if (manual || NativeHost.isOpen(Ov.Update)) NativeHost.toast(msg.optString("msg", "Не получилось проверить"))
++            // обновление обязательное: экран UpdateGate, без «Позже»
++            "available" -> NativeHost.mustUpdate.value = msg
++            "none" -> { NativeHost.mustUpdate.value = null; if (manual) NativeHost.toast("У тебя последняя версия ✓") }
++            "error" -> if (manual && NativeHost.mustUpdate.value == null) NativeHost.toast(msg.optString("msg", "Не получилось проверить"))
+         }
+     }
+ 
+     fun updateNow() = Updater.update(this) { m -> onUpdate(m) }
+-    fun updateLater(ver: String) = Updater.later(this, ver)
+     fun openReleases(page: String) = Updater.openPage(this, page)
+ 
+     fun gateCheck() = Gate.check(this) { r -> NativeHost.gate.value = r }
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,4 +1,3 @@
+-Версия 11.3.1
+-• Если в сборке не задано название класса, приложение и бот его не пишут: просто «Расписание уроков»
+-• Свои группы: «Класс» → «Сообщения, группы и звонки» → «＋ Создать». Группу видят только те, кого ты добавил
+-• Расписание класса можно заполнить прямо в приложении: вручную или по фото
++Версия 11.4.0
++• Обновления теперь обязательные: когда выходит новая версия, приложение закрывается экраном обновления, пока её не поставишь. Кнопки «Позже» больше нет
++• Экран обновления остаётся и после перезапуска приложения, и без интернета
