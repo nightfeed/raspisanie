@@ -1,0 +1,140 @@
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -12,8 +12,8 @@
+         applicationId = "kz.school.raspisanie8d"
+         minSdk = 26
+         targetSdk = 35
+-        versionCode = 138
+-        versionName = "11.3.1"
++        versionCode = 139
++        versionName = "11.4.0"
+         // Только ARM — это все настоящие телефоны. x86 нужен лишь эмуляторам, а весил ~50 МБ.
+         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+     }
+--- a/app/src/main/java/kz/school/raspisanie8d/Updater.java
++++ b/app/src/main/java/kz/school/raspisanie8d/Updater.java
+@@ -27,6 +27,8 @@
+  * Обновления из GitHub-релизов репозитория nightfeed/raspisanie.
+  * Релиз должен иметь тег вида v2.8 и APK во вложениях (так делает build.yml).
+  * Страница получает ответы через callback: JSON {state: available|none|error|progress|perm|installing, ...}.
++ * Обновление обязательное: «Позже» нет. Найденная новая версия запоминается (prefs "need"),
++ * и пока она не установлена, приложение закрыто экраном обновления — даже без интернета и после перезапуска.
+  */
+ public final class Updater {
+ 
+@@ -34,10 +36,8 @@
+     private static final String API = "https://api.github.com/repos/" + REPO + "/releases?per_page=100";
+     private static final String PREFS = "updater";
+     private static final Pattern TAG = Pattern.compile("^[vV]?(\\d+(?:\\.\\d+)+)$");
+-    /** «Позже» — не напоминать об этой версии столько времени. */
+-    private static final long SNOOZE = 3 * 3600_000L;
+-    /** При возврате в приложение проверять не чаще, чем раз в 30 минут. */
+-    private static final long RECHECK = 30 * 60_000L;
++    /** При возврате в приложение проверять не чаще, чем раз в 10 минут. */
++    private static final long RECHECK = 10 * 60_000L;
+ 
+     public interface Sink { void send(JSONObject msg); }
+ 
+@@ -78,7 +78,35 @@
+     }
+ 
+     /**
+-     * Проверить обновления. manual=true — по кнопке в настройках (всегда отвечает, игнорирует «Позже»).
++     * Новая версия, которую уже нашли раньше и ещё не поставили: сообщение для экрана обновления, иначе null.
++     * Нужна, чтобы экран обновления появлялся сразу при запуске, даже без интернета.
++     */
++    public static JSONObject pending(Context ctx) {
++        Context c = ctx.getApplicationContext();
++        try {
++            String s = prefs(c).getString("need", null);
++            if (s == null) return null;
++            JSONObject r = new JSONObject(s);
++            String cur = currentVersion(c);
++            if (compare(r.getString("ver"), cur) <= 0) {
++                prefs(c).edit().remove("need").apply(); // уже обновились
++                return null;
++            }
++            if (found == null) found = r;
++            return available(r, cur);
++        } catch (Exception e) {
++            return null;
++        }
++    }
++
++    private static JSONObject available(JSONObject r, String cur) throws Exception {
++        return new JSONObject().put("state", "available").put("ver", r.getString("ver")).put("cur", cur)
++                .put("notes", r.optString("notes", "")).put("size", r.optLong("size", 0))
++                .put("page", r.optString("page", ""));
++    }
++
++    /**
++     * Проверить обновления. manual=true — по кнопке в настройках (всегда отвечает).
+      * resume=true — возврат в приложение (проверка не чаще RECHECK).
+      */
+     public static void check(Context ctx, boolean manual, boolean resume, Sink sink) {
+@@ -96,23 +124,22 @@
+                 String cur = currentVersion(c);
+                 if (best != null && compare(best.getString("ver"), cur) > 0) {
+                     found = best;
+-                    String ver = best.getString("ver");
+-                    SharedPreferences p = prefs(c);
+-                    boolean snoozed = ver.equals(p.getString("snoozeVer", ""))
+-                            && System.currentTimeMillis() < p.getLong("snoozeUntil", 0);
+-                    if (manual || !snoozed) {
+-                        msg.put("state", "available").put("ver", ver).put("cur", cur)
+-                                .put("notes", best.optString("notes", ""))
+-                                .put("size", best.optLong("size", 0));
+-                    }
+-                } else if (manual) {
+-                    msg.put("state", "none").put("cur", cur);
++                    // запомнить: экран обновления останется и после перезапуска, и без интернета
++                    prefs(c).edit().putString("need", best.toString()).remove("snoozeVer").remove("snoozeUntil").apply();
++                    msg = available(best, cur);
++                } else {
++                    // GitHub ответил, новее нет (или релиз убрали) — снять блокировку
++                    boolean was = prefs(c).contains("need");
++                    prefs(c).edit().remove("need").apply();
++                    found = null;
++                    if (manual || was) msg.put("state", "none").put("cur", cur);
+                 }
+             } catch (Exception e) {
+                 if (manual) put(msg, "state", "error", "msg", "Не удалось проверить обновления. Проверь интернет.");
+             }
+             busy = false;
+-            if (msg.length() > 0) MAIN.post(() -> sink.send(msg));
++            final JSONObject out = msg;
++            if (out.length() > 0) MAIN.post(() -> sink.send(out));
+         }, "upd-check").start();
+     }
+ 
+@@ -171,12 +198,6 @@
+         }
+     }
+ 
+-    /** «Позже»: спрятать окно для этой версии на несколько часов. */
+-    public static void later(Context c, String ver) {
+-        prefs(c).edit().putString("snoozeVer", ver)
+-                .putLong("snoozeUntil", System.currentTimeMillis() + SNOOZE).apply();
+-    }
+-
+     static File apkFile(Context c) {
+         File d = new File(c.getCacheDir(), "upd");
+         //noinspection ResultOfMethodCallIgnored
+@@ -199,8 +220,16 @@
+     /** «Обновить»: скачать APK (если ещё не скачан) и открыть установщик. */
+     public static void update(Context ctx, Sink sink) {
+         final Context c = ctx.getApplicationContext();
++        if (found == null) pending(c); // приложение перезапускалось — взять найденный релиз из памяти
+         final JSONObject r = found;
+-        if (r == null || downloading) return;
++        if (r == null) {
++            JSONObject m = new JSONObject();
++            put(m, "state", "error", "msg", "Не получилось найти обновление. Проверь интернет и попробуй ещё раз.");
++            sink.send(m);
++            check(c, true, false, sink);
++            return;
++        }
++        if (downloading) return;
+         downloading = true;
+         new Thread(() -> {
+             try {
