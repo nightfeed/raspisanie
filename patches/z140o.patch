@@ -1,0 +1,162 @@
+diff --git overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+index 4659379..517cf2c 100644
+--- a/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
++++ b/overlay/app/src/main/java/kz/school/raspisanie8d/Host.kt
+@@ -224,6 +224,8 @@ sealed class Ov(val sheet: Boolean) {
+ object NativeHost {
+     var act: MainActivity? = null
+     val tab = mutableIntStateOf(0)
++    /** Палец на нижней панели: где он сейчас (в долях вкладки, 0..4), null — не держат. */
++    val navDrag = mutableStateOf<Float?>(null)
+     val version = mutableIntStateOf(0)
+     val shown = mutableIntStateOf(0)
+     val stack = mutableStateListOf<Ov>()
+@@ -312,25 +314,7 @@ fun AppShell(ctx: Context) {
+                 }
+             }.statusBarsPadding()
+         ) {
+-            AnimatedContent(
+-                targetState = t,
+-                transitionSpec = {
+-                    if (Perf.lite) return@AnimatedContent fadeIn(tween(140)) togetherWith fadeOut(tween(90))
+-                    val dir = if (TAB_ORDER.indexOf(targetState) > TAB_ORDER.indexOf(initialState)) 1 else -1
+-                    // новая вкладка въезжает с пружинкой и чуть «наезжает» из глубины; старая быстро гаснет и уходит назад — без двойного изображения
+-                    (slideInHorizontally(spring(dampingRatio = .9f, stiffness = 420f)) { dir * it / 4 } + fadeIn(tween(160, delayMillis = 40))) togetherWith
+-                        (slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { -dir * it / 8 } + fadeOut(tween(90)))
+-                },
+-                label = "tab",
+-            ) { cur ->
+-                when (cur) {
+-                    1 -> GradesScreen(pal, data)
+-                    2 -> QuarterScreen(pal, data)
+-                    4 -> ClassScreen(pal, data, ctx)
+-                    6 -> ProfileScreen(pal, ctx)
+-                    else -> ScheduleScreen(pal, data)
+-                }
+-            }
++            TabPages(pal, data, ctx, t)
+         }
+         NavBar(pal, t, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+         for (o in NativeHost.stack.toList()) key(o) { OverlayFrame(pal, o) { OverlayContent(pal, data, ctx, o) } }
+@@ -345,6 +329,100 @@ fun AppShell(ctx: Context) {
+     }
+ }
+ 
++@Composable
++private fun TabPage(pal: Pal, data: NData, ctx: Context, tab: Int) {
++    when (tab) {
++        1 -> GradesScreen(pal, data)
++        2 -> QuarterScreen(pal, data)
++        4 -> ClassScreen(pal, data, ctx)
++        6 -> ProfileScreen(pal, ctx)
++        else -> ScheduleScreen(pal, data)
++    }
++}
++
++/**
++ * Вкладки. Тап по панели — новая вкладка въезжает с пружинкой, старая гаснет.
++ * Палец зажат на панели и едет — страницы листаются за пальцем, как лента: видно соседнюю,
++ * на которую ведёшь; отпустил — лента мягко доезжает до вкладки под пальцем.
++ * Каждая страница — одна и та же композиция во всех режимах (key), поэтому ничего не пересоздаётся и не дёргается.
++ */
++@Composable
++private fun TabPages(pal: Pal, data: NData, ctx: Context, t: Int) {
++    val n = TAB_ORDER.size
++    fun slot(tab: Int) = TAB_ORDER.indexOf(tab).coerceAtLeast(0).toFloat()
++    val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
++    // лента: позиция в долях вкладки (0 — «Уроки», 4 — «Профиль»)
++    val pos = remember { androidx.compose.animation.core.Animatable(slot(t)) }
++    var pager by remember { mutableStateOf(false) }
++    // тап: откуда уехали и насколько продвинулся переход (0..1)
++    var from by remember { mutableStateOf<Int?>(null) }
++    var last by remember { mutableIntStateOf(t) }
++    val tp = remember { androidx.compose.animation.core.Animatable(1f) }
++    // «магнит»: у середины вкладки лента чуть притормаживает, между вкладками — едет быстрее; страница не «плавает» от дрожи пальца
++    fun ease(d: Float): Float {
++        val c = d.coerceIn(0f, n - 1f)
++        val b = kotlin.math.floor(c); val f = c - b
++        val sm = f * f * (3f - 2f * f)
++        return b + f + (sm - f) * .6f
++    }
++    LaunchedEffect(Unit) {
++        androidx.compose.runtime.snapshotFlow { NativeHost.navDrag.value to NativeHost.tab.intValue }.collect { (d, tab) ->
++            if (d != null) {
++                if (!pager) { pos.snapTo(slot(tab)); from = null; pager = true }
++                // ведём ленту за пальцем через жёсткую пружину без отскока: касания приходят рывками, лента — нет
++                launch { pos.animateTo(ease(d), spring(dampingRatio = 1f, stiffness = 650f)) }
++            } else if (pager) {
++                launch {
++                    pos.animateTo(slot(tab), spring(dampingRatio = .86f, stiffness = 340f))
++                    if (NativeHost.navDrag.value == null) { pos.snapTo(slot(NativeHost.tab.intValue)); pager = false; last = NativeHost.tab.intValue }
++                }
++            }
++        }
++    }
++    LaunchedEffect(t) {
++        if (pager || t == last) { if (!pager) last = t; return@LaunchedEffect }
++        from = last; last = t
++        tp.snapTo(0f)
++        tp.animateTo(1f, if (Perf.lite) tween<Float>(160) else spring<Float>(dampingRatio = .9f, stiffness = 420f))
++        from = null
++    }
++    // какие страницы сейчас в кадре (и соседняя — заранее, чтобы не собирать её на ходу)
++    val win by remember { androidx.compose.runtime.derivedStateOf {
++        if (!pager) emptyList() else { val p = pos.value; (0 until n).filter { kotlin.math.abs(it - p) < 1.5f }.map { TAB_ORDER[it] } }
++    } }
++    val pages = if (pager) win else listOfNotNull(from, t).distinct()
++    val dir = if (from != null && TAB_ORDER.indexOf(t) < TAB_ORDER.indexOf(from!!)) -1 else 1
++    Box(Modifier.fillMaxSize()) {
++        for (tab in pages) key(tab) {
++            Box(Modifier.fillMaxSize().graphicsLayer {
++                if (pager) {
++                    val d = TAB_ORDER.indexOf(tab) - pos.value
++                    val ad = kotlin.math.abs(d)
++                    translationX = d * size.width
++                    if (ad >= 1f) { alpha = 0f; return@graphicsLayer }
++                    if (!Perf.lite) {
++                        // уходящая страница чуть отдаляется и гаснет — глубина без лишней тяжести;
++                        // прозрачность без отдельного буфера, чтобы две страницы в кадре не тормозили
++                        val k = 1f - .05f * ad; scaleX = k; scaleY = k
++                        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
++                        alpha = 1f - .35f * ad
++                    }
++                } else if (from != null) {
++                    val p = tp.value
++                    if (Perf.lite) { alpha = if (tab == t) p.coerceIn(0f, 1f) else (1f - p).coerceIn(0f, 1f); return@graphicsLayer }
++                    if (tab == t) {
++                        translationX = dir * size.width / 4f * (1f - p)
++                        alpha = ((p - .08f) / .45f).coerceIn(0f, 1f)
++                    } else {
++                        translationX = -dir * size.width / 8f * p.coerceIn(0f, 1f)
++                        alpha = (1f - p * 2.4f).coerceIn(0f, 1f)
++                    }
++                }
++            }) { holder.SaveableStateProvider(tab) { TabPage(pal, data, ctx, tab) } }
++        }
++    }
++}
++
+ @Composable
+ private fun OverlayContent(pal: Pal, data: NData, ctx: Context, o: Ov) {
+     when (o) {
+@@ -513,7 +591,7 @@ fun NavBar(pal: Pal, cur: Int, modifier: Modifier) {
+     val left = remember { androidx.compose.animation.core.Animatable(idx) }
+     val right = remember { androidx.compose.animation.core.Animatable(idx) }
+     // палец на панели: drag — где сейчас капля (в долях вкладки), null — не держат
+-    var drag by remember { mutableStateOf<Float?>(null) }
++    var drag by NativeHost.navDrag
+     val press = remember { androidx.compose.animation.core.Animatable(0f) }
+     val scope = rememberCoroutineScope()
+     LaunchedEffect(idx) {
+diff --git overlay/whatsnew.txt overlay/whatsnew.txt
+index 2f706c0..cd80903 100644
+--- a/overlay/whatsnew.txt
++++ b/overlay/whatsnew.txt
+@@ -1,3 +1,4 @@
+-Версия 11.4.0
+-• Обновления теперь обязательные: когда выходит новая версия, приложение закрывается экраном обновления, пока её не поставишь. Кнопки «Позже» больше нет
+-• Экран обновления остаётся и после перезапуска приложения, и без интернета
++Версия 11.5.0
++• Нижняя панель: зажми её и веди пальцем — страницы листаются следом, видно ту, на которую ведёшь. Отпустил — откроется вкладка под пальцем
++• Обычные нажатия на вкладки работают как раньше
++• Вкладки помнят, где ты остановился, когда возвращаешься к ним
